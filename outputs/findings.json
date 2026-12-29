@@ -1,0 +1,70 @@
+{
+  "overview": {
+    "vendors": 126,
+    "vendor_brand_rows": 10692,
+    "sales_rows_read": 12825363,
+    "purchase_rows_read": 2372474,
+    "purchase_dollars": 321900765.53,
+    "sales_dollars": 451620183.69,
+    "gross_profit": 138468347.7,
+    "gross_margin_pct": 30.66
+  },
+  "concentration": {
+    "top10_spend_share_pct": 65.3,
+    "vendors_for_80pct_spend": 17,
+    "largest_vendor": "DIAGEO NORTH AMERICA INC",
+    "largest_vendor_share_pct": 15.8
+  },
+  "margin": {
+    "best_large_vendor": "WINE GROUP INC",
+    "best_large_vendor_margin_pct": 38.28,
+    "weakest_large_vendor": "JIM BEAM BRANDS COMPANY",
+    "weakest_large_vendor_margin_pct": 26.81
+  },
+  "brands": {
+    "brands_with_sales": 10514,
+    "low_sales_threshold": 809.82,
+    "high_margin_threshold_pct": 35.46,
+    "promotion_candidates": 492,
+    "sold_below_cost": 104,
+    "sold_below_cost_sales_dollars": 1602567.42,
+    "never_sold": 178
+  },
+  "unsold": {
+    "total_unsold_cost": 15600727.02,
+    "share_of_purchases_pct": 4.85,
+    "largest_vendor": "MARTIGNETTI COMPANIES",
+    "largest_vendor_unsold_cost": 1928345.65,
+    "top10_share_pct": 64.9
+  },
+  "seasonality": {
+    "peak_months": [
+      "2024-12",
+      "2024-07"
+    ],
+    "peak_month_sales": [
+      52312248.02,
+      49696466.85
+    ],
+    "lowest_month": "2024-02",
+    "lowest_month_sales": 28876607.23,
+    "sales_purchase_correlation": 0.922
+  },
+  "timing": {
+    "avg_lead_days_weighted": 7.62,
+    "avg_days_to_pay_weighted": 35.66,
+    "lead_days_range": [
+      5.0,
+      13.0
+    ],
+    "days_to_pay_range": [
+      26.64,
+      44.0
+    ],
+    "freight_pct_range": [
+      0.457,
+      0.536
+    ],
+    "total_freight": 1640474.69
+  }
+}

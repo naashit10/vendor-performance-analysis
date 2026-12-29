@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendor performance, 2024</title>
+<meta name="description" content="Vendor spend, margin and unsold stock for a liquor retailer in 2024. Public practice dataset.">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --s1: #2a78d6; --s2: #eb6834; --dim: #c3c2b7; --wash: rgba(11,11,11,0.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --s1: #3987e5; --s2: #d95926; --dim: #4a4a46; --wash: rgba(255,255,255,0.05);
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 48px; }
+h1 { font-size: 1.6rem; font-weight: 650; margin: 0 0 8px; letter-spacing: -0.01em; }
+.lede { max-width: 760px; margin: 0; color: var(--ink-2); font-size: 1rem; }
+.lede b { color: var(--ink); font-weight: 600; }
+.meta { margin: 8px 0 0; color: var(--muted); font-size: 0.82rem; }
+header { padding-bottom: 22px; border-bottom: 1px solid var(--grid); margin-bottom: 22px; }
+
+.scope { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; font-size: 0.9rem; color: var(--ink-2); }
+.scope b { color: var(--ink); font-weight: 600; }
+button, input { font: inherit; color: inherit; }
+.btn { background: none; border: 1px solid var(--axis); border-radius: 6px; padding: 3px 10px; cursor: pointer; font-size: 0.85rem; }
+.btn:hover { background: var(--wash); }
+.btn[hidden] { display: none; }
+
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+.tile, .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.tile { padding: 14px 16px; }
+.tile .l { font-size: 0.82rem; color: var(--ink-2); margin: 0; }
+.tile .v { font-size: 1.75rem; font-weight: 600; line-height: 1.2; margin: 2px 0 0; }
+.tile .s { font-size: 0.8rem; color: var(--muted); margin: 2px 0 0; }
+
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.card { padding: 16px 18px 14px; min-width: 0; }
+.card.full { grid-column: 1 / -1; }
+.card h2 { font-size: 0.98rem; font-weight: 600; margin: 0; }
+.card .note { font-size: 0.82rem; color: var(--ink-2); margin: 2px 0 12px; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+
+.seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 6px; overflow: hidden; }
+.seg button { background: none; border: 0; padding: 4px 10px; font-size: 0.82rem; cursor: pointer; color: var(--ink-2); }
+.seg button + button { border-left: 1px solid var(--axis); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+
+.legend { display: flex; gap: 16px; font-size: 0.82rem; color: var(--ink-2); margin-bottom: 6px; }
+.legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+
+svg { display: block; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--muted); }
+svg .lab { fill: var(--ink-2); font-size: 12px; }
+svg .val, svg .end { fill: var(--ink); font-size: 12px; }
+svg .gridline { stroke: var(--grid); stroke-width: 1; }
+svg .axisline { stroke: var(--axis); stroke-width: 1; }
+svg .hit { fill: transparent; }
+svg .bar { fill: var(--s1); }
+svg .row { cursor: pointer; outline: none; }
+svg .row:hover .hit, svg .row:focus-visible .hit { fill: var(--wash); }
+svg .row.is-dim .bar { fill: var(--dim); }
+svg .row.is-sel .lab { fill: var(--ink); font-weight: 600; }
+svg .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+svg .dot { fill: var(--s1); stroke: var(--surface); stroke-width: 1.5; fill-opacity: 0.8; }
+svg .dot.is-dim { fill: var(--dim); }
+svg .dot.is-sel, svg .dot.is-hot { fill-opacity: 1; stroke: var(--ink); stroke-width: 2; }
+svg .halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+svg .marker { stroke: var(--surface); stroke-width: 2; }
+
+.tip {
+  position: fixed; z-index: 10; pointer-events: none; min-width: 170px; max-width: 260px;
+  background: var(--surface); border: 1px solid var(--axis); border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.14); padding: 8px 10px; font-size: 0.8rem;
+}
+.tip[hidden] { display: none; }
+.tip .t { font-weight: 600; margin-bottom: 4px; }
+.tip .r { display: flex; justify-content: space-between; gap: 14px; color: var(--ink-2); }
+.tip .r b { color: var(--ink); font-weight: 500; }
+.tip .r i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 500; color: var(--ink-2); }
+th button { background: none; border: 0; padding: 0; cursor: pointer; color: inherit; font-weight: inherit; }
+th button:hover { color: var(--ink); }
+th[aria-sort] button { color: var(--ink); font-weight: 600; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--wash); }
+tbody tr.is-sel { background: var(--wash); box-shadow: inset 3px 0 0 var(--s1); }
+tbody tr:focus-visible { outline: 2px solid var(--s1); outline-offset: -2px; }
+.search { border: 1px solid var(--axis); background: var(--surface); border-radius: 6px; padding: 5px 10px; width: 220px; max-width: 100%; }
+.count { font-size: 0.8rem; color: var(--muted); margin: 8px 0 0; }
+
+.detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 24px; }
+.facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 0.88rem; }
+.facts dt { color: var(--ink-2); }
+.facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.sub { font-size: 0.82rem; font-weight: 600; margin: 0 0 6px; }
+
+footer { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--grid); font-size: 0.8rem; color: var(--ink-2); max-width: 820px; }
+footer p { margin: 0 0 6px; }
+
+@media (max-width: 860px) {
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .detail { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .wrap { padding: 22px 14px 36px; }
+  .tile .v { font-size: 1.4rem; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Vendor performance, 2024</h1>
+    <p class="lede" id="lede"></p>
+    <p class="meta" id="meta"></p>
+  </header>
+
+  <div class="scope">
+    <span id="scope"></span>
+    <button class="btn" id="clear" hidden>Show all vendors</button>
+  </div>
+
+  <section class="tiles" id="tiles" aria-label="Headline figures"></section>
+
+  <section class="card full" id="detailCard" hidden style="margin-bottom:12px"></section>
+
+  <section class="grid">
+    <div class="card">
+      <div class="head">
+        <div>
+          <h2 id="barsTitle"></h2>
+          <p class="note">Twelve largest vendors on the chosen measure. Select a bar to see that vendor.</p>
+        </div>
+        <div class="seg" id="measure" role="group" aria-label="Measure"></div>
+      </div>
+      <div id="bars"></div>
+    </div>
+
+    <div class="card">
+      <h2>Sales peak in July and December, and purchases follow</h2>
+      <p class="note">Monthly dollars, all vendors. Purchases are dated by receiving date.</p>
+      <div class="legend"><span><i style="background:var(--s1)"></i>Sales</span><span><i style="background:var(--s2)"></i>Purchases</span></div>
+      <div id="trend"></div>
+    </div>
+
+    <div class="card full">
+      <h2>Larger vendors do not earn a better margin</h2>
+      <p class="note">Each dot is a vendor. Gross margin on units sold against yearly sales (log scale). The line marks the overall margin.</p>
+      <div id="scatter"></div>
+    </div>
+
+    <div class="card full">
+      <div class="head">
+        <div>
+          <h2>All vendors</h2>
+          <p class="note">Select a column heading to sort, or a row to see that vendor.</p>
+        </div>
+        <input class="search" id="search" type="search" placeholder="Search vendors" aria-label="Search vendors">
+      </div>
+      <div class="tablewrap"><table id="table"><thead></thead><tbody></tbody></table></div>
+      <p class="count" id="count"></p>
+    </div>
+  </section>
+
+  <footer>
+    <p><b>Gross margin</b> is measured on the units sold: sales minus sales quantity times the vendor's average unit cost. <b>Unsold stock cost</b> is the cost of units bought in the year and not sold in it. <b>Sell-through</b> is units sold divided by units bought, and can pass 100% when opening stock is sold.</p>
+    <p id="source"></p>
+  </footer>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+const D = /*DATA*/;
+
+const V = D.vendors.map(r => ({ id: r[0], name: r[1], brands: r[2], purch: r[3], sales: r[4], gp: r[5],
+  margin: r[6], st: r[7], unsold: r[8], share: r[9], freight: r[10], lead: r[11], pay: r[12] }));
+const byId = new Map(V.map(v => [v.id, v]));
+const sum = k => V.reduce((a, v) => a + (v[k] || 0), 0);
+const T = { purch: sum('purch'), sales: sum('sales'), gp: sum('gp'), unsold: sum('unsold') };
+T.margin = 100 * T.gp / T.sales;
+
+const MEASURES = {
+  purch:  { label: 'Spend',   title: 'Purchase spend is concentrated in a few vendors' },
+  sales:  { label: 'Sales',   title: 'The same vendors lead on sales' },
+  gp:     { label: 'Profit',  title: 'Gross profit by vendor' },
+  unsold: { label: 'Unsold',  title: 'Where unsold stock is sitting' },
+};
+const state = { measure: 'purch', sel: null, sort: 'purch', dir: -1, q: '' };
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) {
+    if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]);
+  }
+  kids.forEach(k => e.append(k));
+  return e;
+}
+function money(x) {
+  const a = Math.abs(x);
+  if (a >= 1e6) return '$' + (x / 1e6).toFixed(1) + 'M';
+  if (a >= 1e3) return '$' + Math.round(x / 1e3) + 'K';
+  return '$' + Math.round(x);
+}
+const tick = x => money(x).replace('.0M', 'M');
+const pct = (x, d = 1) => x == null || Number.isNaN(x) ? '–' : x.toFixed(d) + '%';
+const num = x => x.toLocaleString('en-US');
+const fit = (s, px) => { const n = Math.max(6, Math.floor(px / 6.6)); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+const title = s => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\b(Llc|Llp|Usa)\b/g, m => m.toUpperCase());
+V.forEach(v => v.label = title(v.name));
+
+// ---------- tooltip ----------
+const tip = $('#tip');
+function showTip(head, rows, x, y) {
+  tip.replaceChildren(h('div', { class: 't', text: head }));
+  rows.forEach(([k, val, color]) => {
+    const left = h('span', {});
+    if (color) left.append(h('i', { style: 'background:' + color }));
+    left.append(k);
+    tip.append(h('div', { class: 'r' }, left, h('b', { text: val })));
+  });
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let left = x + 14, top = y + 14;
+  if (left + r.width > innerWidth - 8) left = x - r.width - 14;
+  if (top + r.height > innerHeight - 8) top = y - r.height - 14;
+  tip.style.left = Math.max(8, left) + 'px';
+  tip.style.top = Math.max(8, top) + 'px';
+}
+const hideTip = () => { tip.hidden = true; };
+const vendorRows = v => [
+  ['Purchases', money(v.purch)], ['Sales', money(v.sales)],
+  ['Gross margin', pct(v.margin)], ['Unsold stock cost', money(v.unsold)],
+];
+
+function select(id) {
+  state.sel = state.sel === id ? null : id;
+  renderAll();
+}
+
+// ---------- header, scope and tiles ----------
+function renderHeader() {
+  const top10 = V.slice().sort((a, b) => b.purch - a.purch).slice(0, 10).reduce((a, v) => a + v.purch, 0);
+  const lede = $('#lede');
+  lede.append('The retailer bought ', h('b', { text: money(T.purch) }), ' of stock from ', h('b', { text: V.length + ' vendors' }),
+    ' and sold ', h('b', { text: money(T.sales) }), ', a ', h('b', { text: pct(T.margin) }),
+    ' gross margin on the units sold. Ten vendors account for ', h('b', { text: pct(100 * top10 / T.purch) }), ' of spend.');
+  $('#meta').textContent = 'Calendar year 2024 · ' + num(D.audit['sales.csv']) + ' sales rows and ' +
+    num(D.audit['purchases.csv']) + ' purchase rows processed · Public practice dataset';
+  $('#source').textContent = 'Built from ' + num(D.audit['sales.csv']) + ' sales rows, ' + num(D.audit['purchases.csv']) +
+    ' purchase rows and ' + num(D.audit['vendor_invoice.csv']) + ' vendor invoices. ' +
+    'The data is a public practice dataset, not a real company\'s records.';
+}
+function renderTiles() {
+  const v = state.sel ? byId.get(state.sel) : null;
+  const scope = $('#scope');
+  scope.replaceChildren();
+  if (v) scope.append('Showing ', h('b', { text: v.label }), ' · ' + v.brands + ' brands · ' + pct(v.share) + ' of total spend');
+  else scope.append('Showing ', h('b', { text: 'all ' + V.length + ' vendors' }));
+  $('#clear').hidden = !v;
+
+  const s = v || T;
+  const margin = v ? v.margin : T.margin;
+  const tiles = [
+    ['Purchases', money(s.purch), v ? pct(v.share) + ' of total spend' : 'across ' + V.length + ' vendors'],
+    ['Sales', money(s.sales), 'calendar year 2024'],
+    ['Gross margin', pct(margin), money(s.gp) + ' gross profit' + (v ? ' · overall ' + pct(T.margin) : '')],
+    ['Unsold stock cost', money(s.unsold), pct(100 * s.unsold / s.purch) + ' of purchases'],
+  ];
+  $('#tiles').replaceChildren(...tiles.map(([l, val, sub]) =>
+    h('div', { class: 'tile' }, h('p', { class: 'l', text: l }), h('p', { class: 'v', text: val }), h('p', { class: 's', text: sub }))));
+}
+
+// ---------- vendor detail ----------
+function renderDetail() {
+  const card = $('#detailCard');
+  const v = state.sel ? byId.get(state.sel) : null;
+  card.hidden = !v;
+  if (!v) return;
+  const facts = h('dl', { class: 'facts' });
+  [['Brands purchased', num(v.brands)], ['Sell-through', pct(100 * v.st)],
+   ['Freight cost', money(v.freight)], ['Order to receipt', v.lead.toFixed(1) + ' days'],
+   ['Invoice to payment', v.pay.toFixed(1) + ' days']]
+    .forEach(([k, val]) => facts.append(h('dt', { text: k }), h('dd', { text: val })));
+
+  const tbl = h('table', {}, h('thead', {}, h('tr', {},
+    ...['Brand', 'Sales', 'Margin', 'Unsold cost'].map(t => h('th', { text: t })))));
+  const body = h('tbody', {});
+  (D.topBrands[v.id] || []).forEach(b => body.append(h('tr', { style: 'cursor:default' },
+    h('td', { text: b[0] }), h('td', { text: money(b[1]) }), h('td', { text: pct(b[2]) }), h('td', { text: money(b[3]) }))));
+  tbl.append(body);
+
+  card.replaceChildren(
+    h('h2', { text: v.label }),
+    h('p', { class: 'note', text: 'Vendor ' + v.id + ' · ranked ' + (V.indexOf(v) + 1) + ' of ' + V.length + ' by purchase spend' }),
+    h('div', { class: 'detail' },
+      h('div', {}, h('p', { class: 'sub', text: 'Terms and stock' }), facts),
+      h('div', {}, h('p', { class: 'sub', text: 'Five best-selling brands' }), h('div', { class: 'tablewrap' }, tbl))));
+}
+
+// ---------- ranked bars ----------
+function barPath(x, y, w, hh, r) {
+  r = Math.min(r, w, hh / 2);
+  return `M${x},${y}h${w - r}a${r},${r} 0 0 1 ${r},${r}v${hh - 2 * r}a${r},${r} 0 0 1 ${-r},${r}h${-(w - r)}z`;
+}
+function renderBars() {
+  const key = state.measure;
+  $('#barsTitle').textContent = MEASURES[key].title;
+  const box = $('#bars');
+  const rows = V.slice().sort((a, b) => b[key] - a[key]).slice(0, 12);
+  const W = box.clientWidth, labelW = Math.min(200, W * 0.4), valW = 58, rowH = 26;
+  const H = rows.length * rowH, plotW = W - labelW - valW, max = rows[0][key];
+  const svg = svgEl('svg', { width: W, height: H, role: 'img', 'aria-label': MEASURES[key].title });
+  rows.forEach((v, i) => {
+    const y = i * rowH, w = Math.max(2, plotW * v[key] / max);
+    const cls = 'row' + (state.sel === v.id ? ' is-sel' : state.sel ? ' is-dim' : '');
+    const g = svgEl('g', { class: cls, tabindex: 0, role: 'button', 'aria-label': v.label + ', ' + money(v[key]) });
+    g.append(
+      svgEl('rect', { class: 'hit', x: 0, y, width: W, height: rowH, rx: 3 }),
+      svgEl('text', { class: 'lab', x: labelW - 10, y: y + rowH / 2, 'text-anchor': 'end', 'dominant-baseline': 'central' }, fit(v.label, labelW - 12)),
+      svgEl('path', { class: 'bar', d: barPath(labelW, y + 7, w, 12, 4) }),
+      svgEl('text', { class: 'val', x: labelW + w + 6, y: y + rowH / 2, 'dominant-baseline': 'central' }, money(v[key])));
+    g.addEventListener('mousemove', e => showTip(v.label, vendorRows(v), e.clientX, e.clientY));
+    g.addEventListener('mouseleave', hideTip);
+    g.addEventListener('click', () => select(v.id));
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(v.id); } });
+    svg.append(g);
+  });
+  svg.append(svgEl('line', { class: 'axisline', x1: labelW, x2: labelW, y1: 0, y2: H }));
+  box.replaceChildren(svg);
+}
+
+// ---------- monthly lines ----------
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function renderTrend() {
+  const box = $('#trend'), data = D.monthly;
+  const W = box.clientWidth, H = 262, m = { l: 40, r: 72, t: 8, b: 24 };
+  const yMax = Math.ceil(Math.max(...data.map(d => Math.max(d[1], d[2]))) / 2e7) * 2e7;
+  const x = i => m.l + i * (W - m.l - m.r) / (data.length - 1);
+  const y = val => m.t + (H - m.t - m.b) * (1 - val / yMax);
+  const svg = svgEl('svg', { width: W, height: H, role: 'img', 'aria-label': 'Monthly sales and purchases in 2024' });
+  for (let t = 0; t <= yMax; t += 2e7) {
+    svg.append(svgEl('line', { class: t ? 'gridline' : 'axisline', x1: m.l, x2: W - m.r, y1: y(t), y2: y(t) }),
+      svgEl('text', { x: m.l - 8, y: y(t), 'text-anchor': 'end', 'dominant-baseline': 'central' }, '$' + t / 1e6 + 'M'));
+  }
+  const every = W < 420 ? 2 : 1;
+  data.forEach((d, i) => { if (i % every === 0) svg.append(svgEl('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, MONTHS[i])); });
+  const path = k => data.map((d, i) => (i ? 'L' : 'M') + x(i) + ',' + y(d[k])).join('');
+  svg.append(svgEl('path', { class: 'line', d: path(2), stroke: 'var(--s2)' }), svgEl('path', { class: 'line', d: path(1), stroke: 'var(--s1)' }));
+  const last = data[data.length - 1];
+  svg.append(svgEl('text', { class: 'end', x: x(11) + 8, y: y(last[1]), 'dominant-baseline': 'central' }, 'Sales'),
+    svgEl('text', { class: 'end', x: x(11) + 8, y: y(last[2]), 'dominant-baseline': 'central' }, 'Purchases'));
+
+  const cross = svgEl('line', { class: 'axisline', y1: m.t, y2: H - m.b, visibility: 'hidden' });
+  const d1 = svgEl('circle', { class: 'marker', r: 5, fill: 'var(--s1)', visibility: 'hidden' });
+  const d2 = svgEl('circle', { class: 'marker', r: 5, fill: 'var(--s2)', visibility: 'hidden' });
+  const over = svgEl('rect', { class: 'hit', x: m.l - 10, y: 0, width: W - m.l - m.r + 20, height: H });
+  over.addEventListener('mousemove', e => {
+    const px = e.clientX - svg.getBoundingClientRect().left;
+    const i = Math.max(0, Math.min(11, Math.round((px - m.l) / ((W - m.l - m.r) / 11))));
+    const d = data[i];
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i));
+    d1.setAttribute('cx', x(i)); d1.setAttribute('cy', y(d[1]));
+    d2.setAttribute('cx', x(i)); d2.setAttribute('cy', y(d[2]));
+    [cross, d1, d2].forEach(n => n.setAttribute('visibility', 'visible'));
+    showTip(MONTHS[i] + ' 2024', [['Sales', money(d[1]), 'var(--s1)'], ['Purchases', money(d[2]), 'var(--s2)']], e.clientX, e.clientY);
+  });
+  over.addEventListener('mouseleave', () => { [cross, d1, d2].forEach(n => n.setAttribute('visibility', 'hidden')); hideTip(); });
+  svg.append(cross, d1, d2, over);
+  box.replaceChildren(svg);
+}
+
+// ---------- margin against size ----------
+function renderScatter() {
+  const box = $('#scatter');
+  const pts = V.filter(v => v.sales > 0 && v.margin != null && !Number.isNaN(v.margin));
+  const W = box.clientWidth, H = 300, m = { l: 40, r: 16, t: 12, b: 34 };
+  const lo = Math.floor(Math.log10(Math.min(...pts.map(v => v.sales)))), hi = Math.ceil(Math.log10(Math.max(...pts.map(v => v.sales))));
+  const yLo = Math.floor(Math.min(...pts.map(v => v.margin)) / 10) * 10, yHi = Math.ceil(Math.max(...pts.map(v => v.margin)) / 10) * 10;
+  const x = s => m.l + (Math.log10(s) - lo) / (hi - lo) * (W - m.l - m.r);
+  const y = g => m.t + (H - m.t - m.b) * (1 - (g - yLo) / (yHi - yLo));
+  const svg = svgEl('svg', { width: W, height: H, role: 'img', 'aria-label': 'Gross margin against sales for each vendor' });
+  for (let t = yLo; t <= yHi; t += 10) {
+    svg.append(svgEl('line', { class: t === yLo ? 'axisline' : 'gridline', x1: m.l, x2: W - m.r, y1: y(t), y2: y(t) }),
+      svgEl('text', { x: m.l - 8, y: y(t), 'text-anchor': 'end', 'dominant-baseline': 'central' }, t + '%'));
+  }
+  for (let p = lo; p <= hi; p++) {
+    svg.append(svgEl('text', { x: x(10 ** p), y: H - 16, 'text-anchor': 'middle' }, tick(10 ** p)));
+  }
+  svg.append(svgEl('text', { x: (m.l + W - m.r) / 2, y: H - 1, 'text-anchor': 'middle' }, 'Sales in 2024'));
+  svg.append(svgEl('line', { class: 'axisline', x1: m.l, x2: W - m.r, y1: y(T.margin), y2: y(T.margin) }));
+
+  const dots = pts.map(v => {
+    const c = svgEl('circle', { class: 'dot' + (state.sel === v.id ? ' is-sel' : state.sel ? ' is-dim' : ''), cx: x(v.sales), cy: y(v.margin), r: state.sel === v.id ? 6 : 4.5 });
+    svg.append(c);
+    return { v, c, px: x(v.sales), py: y(v.margin) };
+  });
+  svg.append(svgEl('text', { class: 'lab halo', x: m.l + 6, y: y(T.margin) - 7 }, 'Overall ' + pct(T.margin)));
+  const selDot = dots.find(d => d.v.id === state.sel);
+  if (selDot) {
+    svg.append(selDot.c);
+    const right = selDot.px < W - 170;
+    svg.append(svgEl('text', { class: 'val halo', x: selDot.px + (right ? 10 : -10), y: selDot.py, 'text-anchor': right ? 'start' : 'end', 'dominant-baseline': 'central' }, fit(selDot.v.label, 160)));
+  }
+  let hot = null;
+  const over = svgEl('rect', { class: 'hit', x: 0, y: 0, width: W, height: H, style: 'cursor:pointer' });
+  const nearest = e => {
+    const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    let best = null, bd = 28 * 28;
+    dots.forEach(d => { const q = (d.px - px) ** 2 + (d.py - py) ** 2; if (q < bd) { bd = q; best = d; } });
+    return best;
+  };
+  over.addEventListener('mousemove', e => {
+    const d = nearest(e);
+    if (hot && hot !== d) hot.c.classList.remove('is-hot');
+    hot = d;
+    if (d) { d.c.classList.add('is-hot'); showTip(d.v.label, vendorRows(d.v), e.clientX, e.clientY); } else hideTip();
+  });
+  over.addEventListener('mouseleave', () => { if (hot) hot.c.classList.remove('is-hot'); hot = null; hideTip(); });
+  over.addEventListener('click', e => { const d = nearest(e); if (d) select(d.v.id); });
+  svg.append(over);
+  box.replaceChildren(svg);
+}
+
+// ---------- table ----------
+const COLS = [
+  ['label', 'Vendor', v => v.label], ['brands', 'Brands', v => num(v.brands)],
+  ['purch', 'Purchases', v => money(v.purch)], ['share', 'Share of spend', v => pct(v.share)],
+  ['sales', 'Sales', v => money(v.sales)], ['margin', 'Gross margin', v => pct(v.margin)],
+  ['st', 'Sell-through', v => pct(100 * v.st)], ['unsold', 'Unsold cost', v => money(v.unsold)],
+  ['pay', 'Days to pay', v => v.pay.toFixed(1)],
+];
+function renderTable() {
+  const head = h('tr', {});
+  COLS.forEach(([key, label]) => {
+    const th = h('th', { scope: 'col' });
+    if (state.sort === key) th.setAttribute('aria-sort', state.dir < 0 ? 'descending' : 'ascending');
+    const b = h('button', { type: 'button', text: label + (state.sort === key ? (state.dir < 0 ? ' ↓' : ' ↑') : '') });
+    b.addEventListener('click', () => {
+      if (state.sort === key) state.dir = -state.dir; else { state.sort = key; state.dir = key === 'label' ? 1 : -1; }
+      renderTable();
+    });
+    th.append(b); head.append(th);
+  });
+  $('#table thead').replaceChildren(head);
+
+  const q = state.q.trim().toLowerCase(), k = state.sort;
+  const rows = V.filter(v => !q || v.name.toLowerCase().includes(q)).sort((a, b) => {
+    const A = a[k], B = b[k];
+    if (typeof A === 'string') return state.dir * A.localeCompare(B);
+    return state.dir * ((A == null || Number.isNaN(A) ? -Infinity : A) - (B == null || Number.isNaN(B) ? -Infinity : B));
+  });
+  $('#table tbody').replaceChildren(...rows.map(v => {
+    const tr = h('tr', { tabindex: 0, class: state.sel === v.id ? 'is-sel' : '' }, ...COLS.map(c => h('td', { text: c[2](v) })));
+    tr.addEventListener('click', () => select(v.id));
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter') select(v.id); });
+    return tr;
+  }));
+  $('#count').textContent = rows.length === V.length ? V.length + ' vendors' : rows.length + ' of ' + V.length + ' vendors';
+}
+
+// ---------- wiring ----------
+function renderMeasure() {
+  $('#measure').replaceChildren(...Object.entries(MEASURES).map(([key, mm]) => {
+    const b = h('button', { type: 'button', 'aria-pressed': String(state.measure === key), text: mm.label });
+    b.addEventListener('click', () => { state.measure = key; renderMeasure(); renderBars(); });
+    return b;
+  }));
+}
+function renderAll() { hideTip(); renderTiles(); renderDetail(); renderBars(); renderTrend(); renderScatter(); renderTable(); }
+
+$('#clear').addEventListener('click', () => { state.sel = null; renderAll(); });
+$('#search').addEventListener('input', e => { state.q = e.target.value; renderTable(); });
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { renderBars(); renderTrend(); renderScatter(); }, 120); });
+
+renderHeader(); renderMeasure(); renderAll();
+</script>
+</body>
+</html>

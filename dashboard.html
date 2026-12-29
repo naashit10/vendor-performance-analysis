@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendor performance, 2024</title>
+<meta name="description" content="Vendor spend, margin and unsold stock for a liquor retailer in 2024. Public practice dataset.">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --s1: #2a78d6; --s2: #eb6834; --dim: #c3c2b7; --wash: rgba(11,11,11,0.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --s1: #3987e5; --s2: #d95926; --dim: #4a4a46; --wash: rgba(255,255,255,0.05);
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 48px; }
+h1 { font-size: 1.6rem; font-weight: 650; margin: 0 0 8px; letter-spacing: -0.01em; }
+.lede { max-width: 760px; margin: 0; color: var(--ink-2); font-size: 1rem; }
+.lede b { color: var(--ink); font-weight: 600; }
+.meta { margin: 8px 0 0; color: var(--muted); font-size: 0.82rem; }
+header { padding-bottom: 22px; border-bottom: 1px solid var(--grid); margin-bottom: 22px; }
+
+.scope { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; font-size: 0.9rem; color: var(--ink-2); }
+.scope b { color: var(--ink); font-weight: 600; }
+button, input { font: inherit; color: inherit; }
+.btn { background: none; border: 1px solid var(--axis); border-radius: 6px; padding: 3px 10px; cursor: pointer; font-size: 0.85rem; }
+.btn:hover { background: var(--wash); }
+.btn[hidden] { display: none; }
+
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+.tile, .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.tile { padding: 14px 16px; }
+.tile .l { font-size: 0.82rem; color: var(--ink-2); margin: 0; }
+.tile .v { font-size: 1.75rem; font-weight: 600; line-height: 1.2; margin: 2px 0 0; }
+.tile .s { font-size: 0.8rem; color: var(--muted); margin: 2px 0 0; }
+
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.card { padding: 16px 18px 14px; min-width: 0; }
+.card.full { grid-column: 1 / -1; }
+.card h2 { font-size: 0.98rem; font-weight: 600; margin: 0; }
+.card .note { font-size: 0.82rem; color: var(--ink-2); margin: 2px 0 12px; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+
+.seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 6px; overflow: hidden; }
+.seg button { background: none; border: 0; padding: 4px 10px; font-size: 0.82rem; cursor: pointer; color: var(--ink-2); }
+.seg button + button { border-left: 1px solid var(--axis); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+
+.legend { display: flex; gap: 16px; font-size: 0.82rem; color: var(--ink-2); margin-bottom: 6px; }
+.legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+
+svg { display: block; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--muted); }
+svg .lab { fill: var(--ink-2); font-size: 12px; }
+svg .val, svg .end { fill: var(--ink); font-size: 12px; }
+svg .gridline { stroke: var(--grid); stroke-width: 1; }
+svg .axisline { stroke: var(--axis); stroke-width: 1; }
+svg .hit { fill: transparent; }
+svg .bar { fill: var(--s1); }
+svg .row { cursor: pointer; outline: none; }
+svg .row:hover .hit, svg .row:focus-visible .hit { fill: var(--wash); }
+svg .row.is-dim .bar { fill: var(--dim); }
+svg .row.is-sel .lab { fill: var(--ink); font-weight: 600; }
+svg .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+svg .dot { fill: var(--s1); stroke: var(--surface); stroke-width: 1.5; fill-opacity: 0.8; }
+svg .dot.is-dim { fill: var(--dim); }
+svg .dot.is-sel, svg .dot.is-hot { fill-opacity: 1; stroke: var(--ink); stroke-width: 2; }
+svg .halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+svg .marker { stroke: var(--surface); stroke-width: 2; }
+
+.tip {
+  position: fixed; z-index: 10; pointer-events: none; min-width: 170px; max-width: 260px;
+  background: var(--surface); border: 1px solid var(--axis); border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.14); padding: 8px 10px; font-size: 0.8rem;
+}
+.tip[hidden] { display: none; }
+.tip .t { font-weight: 600; margin-bottom: 4px; }
+.tip .r { display: flex; justify-content: space-between; gap: 14px; color: var(--ink-2); }
+.tip .r b { color: var(--ink); font-weight: 500; }
+.tip .r i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 500; color: var(--ink-2); }
+th button { background: none; border: 0; padding: 0; cursor: pointer; color: inherit; font-weight: inherit; }
+th button:hover { color: var(--ink); }
+th[aria-sort] button { color: var(--ink); font-weight: 600; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--wash); }
+tbody tr.is-sel { background: var(--wash); box-shadow: inset 3px 0 0 var(--s1); }
+tbody tr:focus-visible { outline: 2px solid var(--s1); outline-offset: -2px; }
+.search { border: 1px solid var(--axis); background: var(--surface); border-radius: 6px; padding: 5px 10px; width: 220px; max-width: 100%; }
+.count { font-size: 0.8rem; color: var(--muted); margin: 8px 0 0; }
+
+.detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 24px; }
+.facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 0.88rem; }
+.facts dt { color: var(--ink-2); }
+.facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.sub { font-size: 0.82rem; font-weight: 600; margin: 0 0 6px; }
+
+footer { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--grid); font-size: 0.8rem; color: var(--ink-2); max-width: 820px; }
+footer p { margin: 0 0 6px; }
+
+@media (max-width: 860px) {
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .detail { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .wrap { padding: 22px 14px 36px; }
+  .tile .v { font-size: 1.4rem; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Vendor performance, 2024</h1>
+    <p class="lede" id="lede"></p>
+    <p class="meta" id="meta"></p>
+  </header>
+
+  <div class="scope">
+    <span id="scope"></span>
+    <button class="btn" id="clear" hidden>Show all vendors</button>
+  </div>
+
+  <section class="tiles" id="tiles" aria-label="Headline figures"></section>
+
+  <section class="card full" id="detailCard" hidden style="margin-bottom:12px"></section>
+
+  <section class="grid">
+    <div class="card">
+      <div class="head">
+        <div>
+          <h2 id="barsTitle"></h2>
+          <p class="note">Twelve largest vendors on the chosen measure. Select a bar to see that vendor.</p>
+        </div>
+        <div class="seg" id="measure" role="group" aria-label="Measure"></div>
+      </div>
+      <div id="bars"></div>
+    </div>
+
+    <div class="card">
+      <h2>Sales peak in July and December, and purchases follow</h2>
+      <p class="note">Monthly dollars, all vendors. Purchases are dated by receiving date.</p>
+      <div class="legend"><span><i style="background:var(--s1)"></i>Sales</span><span><i style="background:var(--s2)"></i>Purchases</span></div>
+      <div id="trend"></div>
+    </div>
+
+    <div class="card full">
+      <h2>Larger vendors do not earn a better margin</h2>
+      <p class="note">Each dot is a vendor. Gross margin on units sold against yearly sales (log scale). The line marks the overall margin.</p>
+      <div id="scatter"></div>
+    </div>
+
+    <div class="card full">
+      <div class="head">
+        <div>
+          <h2>All vendors</h2>
+          <p class="note">Select a column heading to sort, or a row to see that vendor.</p>
+        </div>
+        <input class="search" id="search" type="search" placeholder="Search vendors" aria-label="Search vendors">
+      </div>
+      <div class="tablewrap"><table id="table"><thead></thead><tbody></tbody></table></div>
+      <p class="count" id="count"></p>
+    </div>
+  </section>
+
+  <footer>
+    <p><b>Gross margin</b> is measured on the units sold: sales minus sales quantity times the vendor's average unit cost. <b>Unsold stock cost</b> is the cost of units bought in the year and not sold in it. <b>Sell-through</b> is units sold divided by units bought, and can pass 100% when opening stock is sold.</p>
+    <p id="source"></p>
+  </footer>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+const D = {"vendors":[[3960,"DIAGEO NORTH AMERICA INC",396,50959797,68739835,18760124,27.29,0.9931,1656476,15.831,257032,7.55,34.77],[4425,"MARTIGNETTI COMPANIES",1388,27861690,40960118,14027415,34.25,0.9766,1928346,8.655,144929,7.79,35.79],[12546,"JIM BEAM BRANDS COMPANY",367,24203151,31898621,8553266,26.81,0.9608,1136391,7.519,123881,7.51,35.53],[17035,"PERNOD RICARD USA",245,24124092,32279544,8710193,26.98,0.9792,723100,7.494,123780,7.56,34.89],[480,"BACARDI USA INC",165,17624379,25005366,7126243,28.5,1.021,253049,5.475,89286,7.7,35.45],[1392,"CONSTELLATION BRANDS INC",457,15573918,24467134,9129024,37.31,0.9895,448593,4.838,79529,7.74,35.63],[1128,"BROWN-FORMAN CORP",127,13529433,18476612,5232085,28.32,0.9778,444455,4.203,68602,7.55,36.4],[9165,"ULTRA BEVERAGE COMPANY LLP",837,13210614,17802646,5372298,30.18,0.9673,1475999,4.104,68055,8.41,35.7],[3252,"E & J GALLO WINERY",503,12289608,18553775,6579369,35.46,0.9733,486889,3.818,61967,7.62,37.23],[9552,"M S WALKER INC",834,10935817,15436066,4970212,32.2,0.9777,850048,3.397,55552,7.91,37.13],[8004,"SAZERAC CO INC",139,9916770,13250580,3593920,27.12,0.9769,327183,3.081,50294,7.53,36.48],[8112,"MOET HENNESSY USA INC",116,9472995,13545179,4270284,31.53,0.9915,382498,2.943,48347,7.43,35.47],[7245,"PROXIMO SPIRITS INC.",106,7588030,10515303,3058707,29.09,0.9788,222074,2.357,38995,7.24,35.67],[3664,"WILLIAM GRANT & SONS INC",81,5960744,7635228,2110976,27.65,0.936,502618,1.852,30234,7.92,37.17],[10754,"PERFECTA WINES",783,5665502,7779747,2686052,34.53,0.9251,915644,1.76,28721,7.27,35.82],[9815,"WINE GROUP INC",201,5258637,8340493,3192394,38.28,0.9782,126572,1.634,27100,7.63,35.4],[11567,"CAMPARI AMERICA",64,4141721,5604628,1505041,26.85,0.9781,127512,1.287,20965,7.35,35.07],[2000,"SOUTHERN WINE & SPIRITS NE",335,3740617,5745008,2053344,35.74,0.9846,239379,1.162,19017,7.53,36.32],[8664,"STOLI GROUP,(USA) LLC",45,3666479,4663395,1141827,24.48,0.8661,168363,1.139,18544,7.87,33.45],[660,"SAZERAC NORTH AMERICA INC.",78,3537978,4964318,1463912,29.49,0.979,48580,1.099,17932,7.51,35.94],[10000,"MAJESTIC FINE WINES",38,3506669,5375429,1983624,36.9,0.9717,124939,1.089,17588,7.2,35.36],[7239,"REMY COINTREAU USA INC",44,3354958,4294875,1145892,26.68,0.9496,223763,1.042,16979,7.58,35.26],[7153,"PINE STATE TRADING CO",422,3129072,4640927,1635775,35.25,0.9814,275026,0.972,15885,7.39,34.58],[8673,"STE MICHELLE WINE ESTATES",139,3086651,4899404,1861992,38.0,0.997,117778,0.959,15920,7.58,34.12],[9819,"TREASURY WINE ESTATES",102,2978686,4740031,1817503,38.34,0.995,113562,0.925,14837,7.3,35.61],[3924,"HEAVEN HILL DISTILLERIES",62,2816662,3818152,1112237,29.13,0.9724,132835,0.875,14070,7.38,34.17],[6785,"PALM BAY INTERNATIONAL INC",144,2693984,4019949,1351999,33.63,0.9925,70986,0.837,13605,7.47,35.55],[8892,"TRINCHERO FAMILY ESTATES",143,2252211,3467260,1264771,36.48,0.9835,68558,0.7,11596,7.13,34.31],[8352,"LUXCO INC",66,2051436,2826288,816359,28.88,1.013,114086,0.637,10262,7.65,35.05],[6213,"MHW LTD",88,1888333,2586110,719045,27.8,0.9866,105323,0.587,9622,7.62,36.52],[2561,"EDRINGTON AMERICAS",29,1882833,2523778,728021,28.85,0.9677,142467,0.585,9654,7.33,34.59],[4692,"KOBRAND CORPORATION",187,1808146,2829620,1037196,36.65,1.0043,106898,0.562,9139,7.62,35.35],[3089,"SIDNEY FRANK IMPORTING CO",13,1715909,2256371,539975,23.93,1.0116,58745,0.533,8550,7.78,36.01],[1485,"CASTLE BRANDS CORP.",26,1679384,2307511,639463,27.71,0.9853,68573,0.522,8498,7.47,35.67],[516,"BANFI PRODUCTS CORP",131,1628867,2645625,1041179,39.35,0.9686,72222,0.506,8510,7.47,36.08],[2242,"DELICATO VINEYARDS INC",90,1561445,2357402,824175,34.96,0.9881,58059,0.485,7983,7.68,36.31],[653,"STATE WINE & SPIRITS",217,1529682,2293833,741363,32.32,1.0215,107262,0.475,8015,7.75,35.01],[1590,"DIAGEO CHATEAU ESTATE WINES",98,1365473,2182527,809958,37.11,1.0154,62147,0.424,7260,7.42,35.66],[1587,"VINEYARD BRANDS INC",74,1207114,1846467,678812,36.76,0.9646,60989,0.375,6070,7.48,35.94],[2555,"DISARONNO INTERNATIONAL LLC",11,1141948,1725259,568716,32.96,1.0028,23465,0.355,5861,7.74,34.37],[9744,"FREDERICK WILDMAN & SONS",124,759449,1127941,398415,35.32,0.9717,95320,0.236,4000,8.12,34.71],[8320,"SHAW ROSS INT L IMP LTD",35,624980,856946,249954,29.17,0.9858,20875,0.194,3152,7.84,34.73],[90024,"VINILANDIA USA",174,548855,818830,308760,37.71,0.9626,64186,0.171,2803,7.24,35.92],[9206,"PHILLIPS PRODUCTS CO.",23,430946,599429,178899,29.84,1.0887,33837,0.134,2212,7.01,34.83],[6359,"OLE SMOKY DISTILLERY LLC",17,387623,498603,115078,23.08,0.9703,9165,0.12,1922,8.04,35.1],[9625,"WESTERN SPIRITS BEVERAGE CO",17,361249,443070,106028,23.93,0.8676,40365,0.112,1933,7.83,36.23],[1655,"FABRIZIA SPIRITS LLC",8,358391,396504,86808,21.89,0.9087,58346,0.111,1825,7.67,35.01],[4380,"CHARLES JACQUIN ET CIE INC",14,329638,450266,124776,27.71,0.9892,8756,0.102,1675,7.4,34.86],[4950,"LATITUDE BEVERAGE COMPANY",42,316447,471483,176210,37.37,0.9377,21621,0.098,1610,7.6,36.25],[5992,"MCCORMICK DISTILLING CO",26,310553,385182,88431,22.96,0.972,20949,0.096,1568,7.67,34.94],[17031,"FLAG HILL WINERY & VINEYARD",19,300403,411807,113289,27.51,1.0087,12197,0.093,1573,8.02,34.43],[90047,"CRUSH WINES",139,287190,417132,155839,37.36,0.9554,45813,0.089,1458,7.67,35.55],[1273,"CALEDONIA SPIRITS INC",5,259605,278648,54539,19.57,0.8732,35495,0.081,1320,7.81,34.85],[1601,"VRANKEN AMERICA",17,208330,341399,121617,35.62,1.0271,5685,0.065,1049,7.61,35.48],[5270,"MANGO BOTTLING INC",4,204510,242292,50489,20.84,0.9379,12708,0.064,1034,7.91,36.35],[4848,"LAIRD & CO",16,203012,213108,29726,13.95,0.9402,21139,0.063,1044,7.56,36.54],[8150,"SEA HAGG DISTILLERY LLC",7,188044,213003,51829,24.33,0.8529,30508,0.058,936,7.02,36.39],[5455,"MARSALLE COMPANY",8,185311,215254,41611,19.33,0.9276,15445,0.058,937,7.71,36.59],[2496,"DUGGANS DISTILLED PRODUCTS",5,184296,202339,50445,24.93,0.8365,32519,0.057,939,7.54,33.84],[98450,"Serralles Usa LLC",13,168994,204060,48667,23.85,1.0131,25469,0.052,856,7.12,35.02],[4466,"AMERICAN VINTAGE BEVERAGE",3,156357,190135,45842,24.11,0.9277,12065,0.049,794,7.39,36.4],[90032,"LABELLE VYDS AND WINERY",10,146840,203068,67531,33.26,0.9669,16102,0.046,778,7.84,37.09],[90056,"SWEET BABY VINEYARD",4,140578,184253,60645,32.91,0.8791,16970,0.044,704,7.95,37.01],[10050,"Russian Standard Vodka",9,138907,139136,38823,27.9,1.1873,45678,0.043,733,8.14,35.83],[7255,"PSP WINES",30,128896,171481,57075,33.28,0.8841,15872,0.04,649,7.98,34.91],[1189,"BULLY BOY DISTILLERS",6,117928,119485,22140,18.53,0.8263,20584,0.037,609,7.26,35.21],[6355,"NICHE W & S",8,111032,114939,28644,24.92,1.1215,33768,0.034,551,7.07,33.6],[17033,"SEA BREEZE CELLARS LLC",15,108948,149520,60186,40.25,0.8383,24038,0.034,550,7.35,35.3],[4550,"KLIN SPIRITS LLC",4,103484,147676,49360,33.42,0.9658,5643,0.032,532,8.07,34.65],[90010,"VINEXTRA INC",32,102640,138302,44426,32.12,0.936,11937,0.032,525,7.65,35.06],[90058,"ZORVINO VINEYARDS",6,86123,124190,40931,32.96,0.9612,3888,0.027,449,7.92,33.75],[7154,"PREMIER DISTRIBUTORS",7,84531,109091,26216,24.03,0.9408,4109,0.026,432,7.93,36.08],[60,"ADAMBA IMPORTS INTL INC",3,76770,67576,3081,4.56,0.8407,12367,0.024,368,7.61,35.31],[17037,"Dunn Wine Brokers",27,72055,79547,26333,33.1,0.7458,19245,0.022,358,8.02,35.17],[6215,"MOONLIGHT MEADERY",7,71358,95209,31207,32.78,0.8941,8202,0.022,366,7.08,36.17],[28750,"SMOKY QUARTZ DISTILLERY LLC",4,69804,76449,16749,21.91,0.8567,11821,0.022,343,7.55,36.34],[6830,"PARK STREET IMPORTS LLC",8,69459,77289,22720,29.4,0.8009,15548,0.022,360,8.01,34.35],[7240,"PREMIUM PORT WINES, INC.",2,59761,86058,27411,31.85,0.9825,1114,0.019,301,7.46,35.69],[17032,"JEWELL TOWNE VINEYARDS",7,54332,85231,34009,39.9,0.9529,4797,0.017,284,7.9,35.73],[8735,"SURVILLE ENTERPRISES CORP",21,51326,80445,28260,35.13,1.0017,4658,0.016,263,7.93,34.62],[2450,"DJINN SPIRITS LLC",6,48831,56731,16065,28.32,0.8256,8165,0.015,251,7.94,34.67],[28776,"TALL SHIP DISTILLERY LLC",4,48446,49533,11132,22.47,0.7987,10253,0.015,260,7.96,35.19],[90011,"FORTUNE WINE BROKERS LLC",57,46940,72842,27027,37.1,0.9265,6849,0.015,239,7.39,35.83],[8920,"TAKARA SAKE USA INC",3,45289,64083,19179,29.93,0.9897,385,0.014,233,7.35,34.91],[90027,"POVERTY LANE ORCHARDS",8,45269,73642,24736,33.59,1.0799,286,0.014,230,7.57,34.68],[9622,"WEIN BAUER INC",6,43517,56930,15469,27.17,0.9512,2106,0.014,222,7.13,34.71],[1650,"Circa Wines",66,42554,44415,15681,35.31,0.7358,14983,0.013,212,6.95,36.61],[388,"ATLANTIC IMPORTING COMPANY",3,41116,59273,15258,25.74,0.9881,4051,0.013,212,8.1,34.54],[173357,"TAMWORTH DISTILLING",4,41036,40021,9596,23.98,0.7477,10611,0.013,202,8.31,36.68],[9260,"TY KU LLC",6,38921,44142,14450,32.73,0.8292,9229,0.012,199,7.85,33.94],[90046,"CANDIA VINEYARDS",5,36588,52623,16847,32.02,0.9839,1037,0.011,194,7.55,35.06],[1703,"ALISA CARR BEVERAGES",13,34952,113590,38781,34.14,2.242,3533,0.011,172,6.81,39.63],[172662,"SWEETWATER FARM",5,34708,35050,8813,25.14,0.7594,8472,0.011,178,7.74,37.23],[99166,"STARK BREWING COMPANY",1,25961,25372,7250,28.58,0.698,7840,0.008,130,8.49,35.76],[12331,"STELLAR IMPORTING CO LLC",18,24560,35481,12495,35.22,0.9623,2569,0.008,119,7.47,36.16],[90053,"INCREDIBREW INC",4,24526,35509,11778,33.17,0.9684,1004,0.008,124,7.56,34.91],[3950,"HOOD RIVER DISTILLERS, Inc.",6,24036,29381,3133,10.66,1.117,240,0.007,118,7.81,35.84],[7749,"R.P.IMPORTS INC",40,18777,50846,16964,33.36,1.8876,400,0.006,92,7.9,39.55],[90017,"THE IMPORTED GRAPE LLC",27,16094,21370,9244,43.26,0.7539,4210,0.005,80,7.73,33.51],[90059,"BLACK COVE BEVERAGES",1,14465,6257,1330,21.26,0.3406,9538,0.004,75,9.32,32.73],[105,"ALTAMAR BRANDS LLC",2,11706,15707,4465,28.43,0.9608,464,0.004,62,7.58,36.21],[90051,"FULCHINO VINEYARD INC",2,11148,14442,4645,32.16,0.8809,1351,0.003,55,8.38,33.54],[90057,"WALPOLE MTN VIEW WINERY",3,9292,11484,3843,33.46,0.8224,1651,0.003,47,8.53,34.93],[2876,"CENTEUR IMPORTS LLC",10,6237,7475,2547,34.08,0.8029,1310,0.002,32,7.84,34.76],[2396,"BLACK PRINCE DISTILLERY INC",4,5972,11697,2664,22.78,1.3581,88,0.002,31,7.94,32.9],[90037,"THE PIERPONT GROUP LLC",8,5713,17532,4945,28.21,1.8103,421,0.002,28,8.24,33.48],[2,"IRA GOLDMAN AND WILLIAMS, LLP",2,5631,1266,428,33.83,0.128,5032,0.002,27,9.62,31.92],[3951,"HIGHLAND WINE MERCHANTS LLC",11,5500,1534,495,32.25,0.2204,4461,0.002,29,5.32,26.64],[3551,"GILMANTON WINERY & VINEYARD",2,5393,3838,1330,34.66,0.4651,2886,0.002,27,8.0,40.35],[90052,"HAUNTING WHISPER VYDS",2,5389,7326,2393,32.67,0.9133,456,0.002,28,7.97,34.05],[9751,"VINEDREA WINES LLC",1,4658,11386,1389,12.2,2.1463,0,0.001,25,8.82,37.76],[6280,"UNCORKED",6,2966,1091,345,31.58,0.251,2220,0.001,15,8.31,37.69],[8663,"STAR INDUSTRIES INC.",2,2452,7871,998,12.68,2.8079,0,0.001,12,8.24,36.18],[287,"APPOLO VINEYARDS LLC",2,2400,1617,490,30.27,0.4696,1272,0.001,12,7.44,37.44],[5083,"LOYAL DOG WINERY",1,2321,1111,396,35.61,0.3083,1605,0.001,11,5.95,42.1],[1003,"BRONCO WINE COMPANY",6,2072,2401,780,32.47,0.7714,451,0.001,11,7.84,33.82],[5612,"MILTONS DISTRIBUTING CO",18,1824,2355,792,33.63,0.8539,325,0.001,9,7.96,36.43],[200,"AMERICAN SPIRITS EXCHANGE",2,1205,1720,760,44.16,0.7803,245,0.0,6,8.25,37.75],[1265,"BLACK ROCK SPIRITS LLC",1,1152,2049,897,43.78,1.0,0,0.0,6,8.05,36.16],[9099,"TRUETT HURST",1,237,15,5,34.22,0.0417,227,0.0,1,5.0,31.0],[4901,"LAUREATE IMPORTS CO",1,141,0,0,null,0.0,141,0.0,1,10.0,41.0],[90033,"FANTASY FINE WINES CORP",1,129,328,108,32.92,1.7083,0,0.0,1,7.5,30.5],[54,"AAPER ALCOHOL & CHEMICAL CO",1,105,0,0,null,0.0,105,0.0,0,10.0,44.0],[90026,"SILVER MOUNTAIN CIDERS",1,77,343,120,35.05,2.8824,0,0.0,0,8.5,30.5],[1439,"CAPSTONE INTERNATIONAL",1,55,247,69,28.07,3.25,0,0.0,0,8.0,31.0],[201359,"FLAVOR ESSENCE INC",1,17,1474,471,31.97,59.0,0,0.0,0,13.0,38.0]],"monthly":[["2024-01",29854028,20514449],["2024-02",28876607,19833841],["2024-03",28988412,20983950],["2024-04",30723735,20886046],["2024-05",36041211,26439771],["2024-06",39290701,29120996],["2024-07",49696467,33408384],["2024-08",39056166,31454989],["2024-09",38477539,27521421],["2024-10",36433142,27720974],["2024-11",42312697,31565630],["2024-12",52312248,32450314]],"topBrands":{"1128":[["Jack Daniels No 7 Black",5101920,26.86,79624],["Jack Daniels No 7 Black",1255189,32.47,0],["Jack Daniels No 7 Black",937915,32.17,9722],["Jack Daniels Tennessee Honey",771010,22.6,13503],["Jack Daniels Tennessee Honey",701172,27.07,27151]],"4425":[["Tito's Handmade Vodka",4819073,22.89,87913],["Tito's Handmade Vodka",1355205,28.31,0],["Josh Cellars Cab Svgn Sonoma",1095045,39.58,13825],["Santa Margherita Pnt Grigio",923055,40.09,0],["Oyster Bay Svgn Bl Marlboro",890334,33.19,5753]],"17035":[["Absolut 80 Proof",4538121,24.78,4870],["Jameson Irish Whiskey",2773368,22.78,35559],["Jameson Irish Whiskey",2148966,30.28,32150],["Kahlua",1844950,25.26,20163],["Malibu Rum",1293183,26.47,24315]],"3960":[["Capt Morgan Spiced Rum",4475973,27.6,20536],["Ketel One Vodka",4223108,29.59,49712],["Tanqueray",2640491,28.97,28068],["Smirnoff Traveler",2592041,25.98,169786],["Baileys Irish Cream",2068091,31.51,0]],"480":[["Grey Goose Vodka",3383912,25.5,0],["Dewars White Label",2189369,31.4,0],["Bombay Sapphire Gin",1766391,27.92,10317],["Grey Goose Vodka",1736611,32.72,37561],["Grey Goose Vodka",1699670,25.82,16954]],"12546":[["Jim Beam",2435393,28.39,29403],["Pinnacle Vodka",1624367,28.37,29894],["Canadian Club",1554498,25.41,30684],["Makers Mark",1034145,25.62,70205],["Makers Mark",823521,32.99,49666]],"10000":[["Kendall Jackson Chard Vt RSV",2326008,37.64,9681],["La Crema Chard Sonoma Cst",658288,34.9,20531],["La Crema Pnt Nr Sonoma Cst",323547,36.42,28191],["Kendall Jackson RSV Svgn Bl",314528,41.1,12276],["Kendall Jackson Avant Chard",248151,36.77,3217]],"9165":[["Patron Silver Tequila",2009509,29.94,44359],["MezzaCorona Pnt Grigio",695816,34.04,6072],["Butter Chard",368419,37.48,26405],["Patron Silver Tequila",332235,27.08,10895],["Patron Anejo Tequila",237482,28.61,12528]],"8112":[["Veuve Clicquot Brut Yellow",1584665,33.91,50973],["Moet & Chandon Nectar Imp Rs",1533635,34.59,11257],["Hennessy Privilege VSOP",858572,30.1,0],["Moet & Chandon Imperial",834892,33.13,19128],["Grand Marnier",687310,34.66,0]],"7245":[["Jose Cuervo Especial",1549702,25.53,9412],["Three Olives Vodka",1408628,28.76,31480],["Jose Cuervo Especial Silver",684036,30.55,22253],["Jose Cuervo Especial",494108,24.42,1333],["1800 Silver Tequila",331230,34.99,165]],"8664":[["Stolichnaya",1528730,21.7,11966],["Stolichnaya Razberi",700961,21.86,0],["Stolichnaya Ohranj",297849,25.33,0],["Stolichnaya Blueberi",291065,29.38,0],["Stolichnaya Razberi",265313,26.13,512]],"11567":[["Skyy Vodka",1327401,23.65,15646],["Wild Turkey 101",323429,24.77,9696],["Campari",278457,29.81,1305],["Skyy Vodka",253063,22.2,0],["Frangelico Hazelnut Liqueur",247420,31.05,617]],"8004":[["Fireball Cinnamon Whisky",1174428,20.34,40682],["Fireball Cinnamon Whisky",1093842,31.79,11398],["Platinum 7X Distilled Vodka",914148,25.97,14892],["Bentley's Vodka",520764,23.66,3999],["Fireball Cinnamon Whiskey",430139,20.62,2339]],"1392":[["R M Woodbridge Chard Cal",1016329,39.87,1254],["Black Velvet Canadian Whisky",948839,28.55,11141],["Svedka Vodka",875308,22.01,9653],["Clos du Bois Chard",701956,39.62,9973],["R M Woodbridge Cab Svgn Cal",686725,41.6,3481]],"6785":[["Cavit Pinot Grigio",945345,37.18,5252],["Roscato Rosso",223386,38.94,230],["Cavit Pinot Grigio",212477,41.11,0],["Cavit Pinot Noir Delle Vene",196006,39.6,3354],["Cavit Prosecco Lunetta",151205,32.29,0]],"660":[["Canadian Ltd",899111,31.07,4975],["Fleischmanns Royal Vodka",527561,24.37,3049],["Mr Boston Light Rum",260199,28.14,177],["Calypso Spiced Rum",189111,18.59,787],["Fleischmanns X Dry Gin",177248,27.19,922]],"9552":[["Zhenka 80 Proof",816413,20.62,0],["Allens Coffee Brandy",471064,33.92,400],["Mionetto Prosecco Brut",451248,47.33,9219],["Jenkins Vodka",394134,25.01,3117],["Angeline Pnt Nr",223630,42.15,0]],"3252":[["Apothic Winemakers Red Blend",812899,38.7,17294],["New Amsterdam Vodka",581785,36.18,0],["La Marca Prosecco",558345,29.26,6746],["New Amsterdam Gin",431674,31.11,19133],["Alamos Ridge Malbec Mendoza",382832,45.34,1485]],"7239":[["Cointreau Liqueur",763368,28.45,13032],["Remy Martin VSOP Cognac",665393,22.22,35351],["Mount Gay Eclipse",461672,31.03,14299],["Remy Martin 1738 Accord Ryl",444073,27.59,9385],["Cointreau Liqueur",279734,23.55,6132]],"2555":[["Amaretto DiSaronno",667168,34.72,782],["Amaretto DiSaronno",571763,32.7,14818],["Amaretto DiSaronno",208951,40.59,3733],["Amaretto DiSaronno",75517,20.09,2352],["DiSaronna Amaretto Sour VAP",56942,34.06,0]],"3089":[["Jagermeister Liqueur",661673,26.89,37597],["Jagermeister Liqueur",621256,24.56,5599],["Jagermeister Liqueur",313344,21.31,3134],["Jagermeister Liqueur",209580,23.62,4090],["Jagermeister Liqueur",138351,16.21,2028]],"3924":[["Burnetts Vodka",648535,27.32,4196],["Evan Williams Black Label B",543425,31.96,10182],["Deep Eddy Ruby Red",218911,29.33,15123],["Christian Bros Brandy",173594,32.67,0],["Burnetts Gin",166549,36.65,0]],"3664":[["Hendrick's Gin",632475,24.75,34359],["Sailor Jerry Spiced Navy Rum",575755,30.03,52355],["Hendrick's Gin",467921,26.74,0],["Balvenie 12 Yr Doublewood S",456462,30.6,43629],["Drambuie",394423,25.51,39243]],"2561":[["The Macallan 12 Yr Old",572040,28.33,21696],["The Famous Grouse",444950,31.91,8644],["Cutty Sark",238229,23.95,9057],["The Macallan Fine Oak 15 Yr",156141,38.41,7281],["Highland Park 12 Yr Single",138993,29.01,10187]],"1485":[["Goslings Black Seal Bermuda",522535,29.06,0],["Jeffersons Bourbon",447608,27.52,28321],["Goslings Black Seal Rum 80",212285,29.5,0],["Pallini Limoncello Liqueur",198104,23.64,4089],["Boru Original Irish Vodka",136991,27.42,0]],"8892":[["Menage a Trois Red",509372,43.47,0],["Joel Gott Cab Svgn 815",339061,36.84,12677],["Menage a Trois Midnight",196131,39.94,1621],["Seaglass Svgn Bl Snt Barbara",145958,34.69,0],["Sutter Home Wh Znfdl",133893,44.28,0]],"2000":[["F Coppola Black Label Claret",443192,29.19,1030],["Kris Pnt Grigio Alto Adige",308790,35.37,0],["Ferrari-Carano Chard",295359,41.23,26623],["F Coppola Dmd Ivry Cab Svgn",293349,33.65,732],["Zaccagnini Montepulciano Rsv",264293,47.6,1866]],"8673":[["Ch Ste Michelle Chard Colmbi",431702,31.68,1615],["Ch Ste Michelle Cab Svgn Col",344457,42.39,4472],["Stags Leap Artemis Cab Svgn",306724,43.52,22382],["14 Hands Cab Svgn Wash",273570,38.32,250],["Ch Ste Michelle Rsl",259038,41.2,3313]],"9815":[["Cupcake Prosecco",422213,48.2,4126],["Glen Ellen Chard RSV",383346,33.76,1431],["Cupcake Svgn Bl",361344,47.41,1540],["Cupcake Chard",350765,37.27,6263],["Franzia Tap Chard",347564,37.74,0]],"10754":[["Ch Beauchene Cotes du Rhone",365708,38.29,5491],["WhistlePig 10 Yr Old Rye",288457,34.06,42150],["Masciarelli Montepulciano",214213,43.35,6723],["Firesteed Pnt Nr Ore",188406,41.71,9980],["Ch Beauchene Chtnf Pape RSV",184492,36.11,11998]],"6213":[["RumChata Liqueur",363395,29.43,1511],["Chopin Vodka",182524,32.97,2449],["Chopin Vodka",171362,22.79,0],["Casamigos Blanco",144664,33.02,0],["RumChata Liqueur",130098,13.56,18940]],"9819":[["Beringer Classic Wh Znfdl",344974,40.15,0],["Ch St Jean Chard California",251277,39.43,3033],["Beringer Classic Wh Znfdl",210632,37.64,0],["Beringer Classic Chard",198440,38.11,0],["19 Crimes Red",195851,27.78,8688]],"1590":[["Sterling Vintners Cab Svgn C",329862,39.95,0],["Sterling Vintners Cltn Chard",258457,38.44,0],["Sterling Cab Svgn",162549,40.24,0],["Sterling Vintners Cltn Merlo",143444,39.44,0],["Sterling Vintners CA Meritag",127383,38.76,7906]],"7153":[["Ch Montaud Cotes de Prov Rse",328398,44.0,8632],["Clean Slate Rsl Mosel",166519,47.23,0],["Agua de Piedra Malbec Selccn",134121,46.47,3109],["Line 39 Cab Svgn Lake Cnty",132793,45.77,2074],["Il Tramonto Limoncello",132010,24.36,6958]],"8352":[["Ezra Brooks",326500,35.02,2439],["Arrow Coffee Brandy",255130,38.44,0],["Everclear 151",187406,28.81,3586],["Rebel Yell",147439,23.24,2555],["Everclear 151",120334,29.65,858]],"8320":[["Old Smuggler P E T",266926,27.41,0],["Marques de Riscal Rioja Red",116302,36.24,0],["Gekkeikan Sake",90653,25.88,0],["Pusser's British Navy Rum",83941,24.24,682],["Esclans Whispering Angel Ros",50890,28.3,3284]],"9206":[["U V Vodka",230983,30.17,0],["UV Blue Raspberry Vodka",96343,34.48,0],["Prairie Organic Cucumber Vod",74105,40.16,620],["Tomatin 12 Yr Old Scotch",62704,35.28,1019],["Tomatin Scotch 14Yr Portwood",29924,16.88,12918]],"4692":[["Jadot Beaujolais Villages",222472,41.63,274],["St Francis Cab Svgn Sonoma",197485,45.43,0],["Cakebread Chard",194360,34.66,13562],["Jadot Pouilly Fuisse",188476,35.45,0],["Taittinger Brut La Francais",173745,35.78,9171]],"653":[["Bread & Butter Chard",221167,34.18,5335],["Leese-Fitch Cab Svgn",153305,35.74,1659],["Niner Twisted Spur 10 Red",96660,31.96,1457],["Uncle Val's Botanical Gin",93934,26.76,4498],["Summers Cab Svgn Rsv",76662,34.62,0]],"516":[["Banfi Chianti Clsc RSV",219699,39.8,941],["Banfi Pnt Grigio San Angelo",156531,44.08,5114],["Banfi Centine Mntcln Tscna",131281,46.69,0],["Banfi Brunello Montalcino",111974,31.92,0],["Banfi Rosa Regale",96736,40.83,4240]],"1273":[["Barr Hill Gin",174155,16.62,9571],["Tom Cat Barrel Aged Gin",56959,25.68,10008],["Caledonia Barr Hill Gin VAP",32893,25.37,13805],["Barr Hill Vodka",13729,17.34,2112],["Barr Hill Gin",912,27.01,0]],"1587":[["Miraval Cotes de Prvnce Rose",165658,36.58,2688],["Marques de Caceres Rioja Re",147412,43.01,4443],["La Vieille Ferme Rose Vntoux",145816,35.71,1534],["La Vieille Ferme Red Ventoux",141699,36.3,1067],["Mohua Svgn Bl Marlboro",122141,41.79,3611]],"2242":[["Bota Box Pnt Grigio Cal",164563,38.23,251],["Bota Box Chard Cal",156711,37.31,1179],["Noble Vines 337 Cab Svgn",142138,35.9,384],["Bota Box Cab Svgn",138489,38.7,159],["Gnarly Head Old Vine Znfdl",125610,30.93,2019]],"98450":[["Don Q Cristal Rum",132505,25.37,0],["Death's Door Gin",43897,21.28,0],["Barrow's Intense Ginger",6917,20.61,0],["Kringle Cream",5685,12.98,0],["Don Q Gran Anejo Rum VAP",5554,20.64,20205]],"1601":[["Heidsieck Brut Monopole Epe",126761,34.39,0],["Pommery Brut Royale",96633,39.01,3058],["Ch La Gordonne Rose",23704,31.65,353],["Listel Grain de Gris Rose",16161,33.03,306],["Pink Flamingo Rose",16102,34.2,0]],"4950":[["Ninety+Cellars Lot 2 Svgn Bl",115067,41.24,2310],["Ninety+Cellars Lot 23 Malbec",85791,39.03,3840],["Ninety+Cellars Lot 42 Pnt Gr",69633,37.98,1396],["Ninety+Cellars Lot 53 Cab Sv",56540,37.43,2187],["Ninety+Cellars Lot 50 Prosco",39554,10.89,4081]],"4550":[["Hammer & Sickle Vodka",114143,29.61,324],["Hammer & Sickle Vodka",32469,47.0,5319],["Silver Root Marley Rum",764,28.09,0],["Spiced Root Marley Rum",300,27.55,0]],"6359":[["Ole Smoky Moonshine Cherries",109617,23.03,1089],["Ole Smoky Apple Pie Moonshin",70922,20.6,1351],["Ole Smoky White Lightnin'",70590,25.02,0],["Ole Smoky Hunch Punch Moonsh",69931,20.1,3306],["Ole Smoky Apple Pie Moonshne",65401,27.16,0]],"2496":[["Duggans Dew O Kirkintilloch",109022,19.86,9057],["Asbach Uralt German Brandy",44351,37.33,4392],["Aslanoff Vodka",43075,24.8,18715],["Duggans Dew O Kirkintilloch",5677,26.26,356],["Islay Mist 8 Yr Old Scotch",214,29.55,0]],"8150":[["Ice Pik Vodka",106611,24.5,9659],["Rocky Peak Hard Cinnamon",72075,25.54,20255],["Sea Hagg Blueberry Rum",12791,21.86,547],["Sea Hagg Spiced Rum",9319,19.67,0],["Sea Hagg Amber Rum",8957,20.65,0]],"1655":[["Fabrizia Limoncello",99525,27.39,3259],["Fabrizia's Margarita RTD",94407,21.53,22831],["Fabrizia Limoncello",55487,30.12,0],["Fabrizia Blood Orange",47195,22.38,6904],["Fabrizia's Italian Margarita",29867,29.51,0]],"9744":[["Pol Roger Brut",96260,34.32,0],["Green Chartreuse Liqueur",94931,27.55,217],["Folonari Pinot Grigio Venez",93959,50.05,0],["Melini Borghi D'Elsa Chiant",57379,47.7,0],["Cavicchioli Prosecco",51094,37.45,1288]],"5992":[["Tequila Rose Liqueur",92026,28.49,2253],["Tarantula Azul Tequila",66439,23.09,1033],["Platte Valley KY Moonshine",56849,24.25,1377],["Broker's London Dry Gin",32527,24.2,499],["360 Double Chocolate Vodka",27095,11.54,8691]],"4380":[["Jacquin Triple Sec",89693,27.22,562],["Jacquin Ginger Brandy",89137,25.64,418],["Irish Manor Irish Cream",69376,33.07,2287],["Pravda Polish Vodka",63161,27.15,1044],["Savory & James Deluxe Cream",42804,26.14,231]],"9625":[["Calumet Bourbon",83087,21.88,0],["Bird Dog Blackberry Whiskey",74249,26.54,3588],["Lexington Bourbon",61932,20.21,60],["Bird Dog Apple Whiskey",51426,32.0,2657],["Bird Dog Peach Whiskey",47354,26.29,3537]],"4466":[["TGI Fridays Ultimte Mudslide",79187,28.02,1113],["TGI Fridays Long Island Iced",60416,27.56,2560],["TGI Fridays Orange Dream",50531,13.86,8392]],"5455":[["Tommy Guns Vodka",77268,18.56,192],["Don Felix Anejo Tequila",33945,26.01,0],["James Oliver Rye Whisky",32319,22.45,2211],["James Oliver American Whisky",30694,16.54,1700],["Uisce Beatha Irish Whisky",26191,16.98,1417]],"90056":[["Sweet Baby Vyds Blueberry",70912,34.18,6387],["Sweet Baby Vyds White Peach",44603,31.03,3631],["Sweet Baby Vyds Strawberry",41617,31.95,3868],["Sweet Baby Vyds Raspberry",27121,34.2,3085]],"60":[["Vesica Potato Vodka",66872,4.36,12300],["Bak's Krupnik Honey Liqueur",705,23.68,0]],"4848":[["Moletto Prosecco Della Marc",65066,-19.33,1116],["Lairds Apple Jack",56977,34.69,91],["Molletto Grappa di Barbera",38860,25.0,1058],["Moletto Prosecco",15469,32.08,309],["Senators Club",15434,27.47,0]],"6355":[["Barenjager Honey Liqueur",64186,28.66,0],["Old St Andrews Tumbler Pack",10885,20.55,1493],["Barenjager Honey & Bourbon",9155,11.32,0],["Barr an Uisce Irish Whiskey",7793,22.56,8928],["Old St Andrews Jumbo Golfbll",6838,21.26,14296]],"90032":[["LaBelle Winery Cranberry",64024,32.9,1363],["LaBelle Winery Granite Red",31021,35.46,660],["LaBelle Winery Riesling",20643,34.21,547],["LaBelle Winery Blueberry",20510,31.02,2896],["LaBelle Winery Seyval Blanc",19472,33.36,300]],"5270":[["Tooters Red-diculous 15 Pk",64001,15.56,3771],["Tooters Blu-D Kamikazi 15 Pk",63036,28.92,2827],["Tooters Ala-Bama Slama 15 Pk",62042,23.89,3294],["Tooters Apple-tini 15 Pk",53213,14.06,2816]],"7240":[["Cockburns Fine Ruby Port",60519,31.03,469],["Cockburns Special RSV",25538,33.8,645]],"17031":[["Flag Hill Straight Bourbon",55386,21.26,472],["Flag Hill Sugar Maple Liquer",46481,25.27,1124],["Karner Blue Gin",44205,23.07,6944],["Flag Hill Cayuga White",31462,41.65,485],["Flag Hill Apple Cran NH",30552,32.87,0]],"17033":[["Gruet Brut New Mexico",54854,50.87,1397],["Gruet Rose Brut",24619,34.67,955],["Darioush Cab Svgn",22072,33.08,3786],["Gruet Blanc de Noir",11788,34.93,533],["Caravan Cab Svgn",10348,35.07,0]],"10050":[["Russian Standard Original",53592,29.26,0],["Russian Standard Platinum",45784,27.47,0],["Russian Standard Vodka",12570,25.37,32470],["Russian Standard Vodka",8554,28.28,0],["DeLuze VS Cognac",7434,23.74,6827]],"90024":[["Tortoise Creek Rose le Charm",52481,39.56,3953],["Dom Seguinot-Bordet Chablis",49110,37.86,2820],["Broadbent Vinho Verde Wh",43733,38.82,0],["Alphonse Dolly Sancerre Cvee",41357,40.74,1333],["Spy Valley Svgn Bl Marlboro",32633,33.37,652]],"7154":[["Gazdina Rakija Pear Brandy",51255,23.87,0],["Gazdina Rakija Plum Brandy",41181,20.3,768],["Plantaze Vranac ProCorde Red",5733,32.91,688],["Plantaze Krstac Montenegro W",4504,35.51,748],["Plantaze Vranac Montenegro",2484,35.03,421]],"9622":[["Bauers Obstler Echt",49727,26.14,1622],["St Christopher Gluhwein",5333,34.62,0],["Turn Me Red",713,30.11,324],["Schlink Haus Kabinett",659,35.49,85],["Schlink Haus Auslese",360,37.1,75]],"1189":[["Bully Boy American Whiskey",47924,26.48,2977],["Bully Boy Boston Rum",26798,15.35,7622],["Bully Boy Old Fashioned RTD",26674,9.03,9409],["Bully Boy Vodka",17697,16.01,456],["Bully Boy White Rum",336,20.65,0]],"17037":[["R Stemmler 13 Pnt Nr",47045,32.9,9918],["R Stemmler Nugent Pnt Nr",7198,33.34,2495],["White Oak Chard RRV",6391,33.32,1073],["Macchia Mischievous Znfdl Lo",5248,31.01,579],["Angels Landing Cab Svgn",4818,35.07,610]],"388":[["Glendalough Double Barrel",45645,25.87,4051],["Glendalough 13 Yr Sngle Malt",9839,22.39,0],["Glendalough Poitin Shry Cask",3789,32.86,0]],"28750":[["Smoky Quartz V5 Bourbon",43664,21.26,9345],["Smoky Quartz Granite Cst Rum",11848,20.01,0],["Solid Granite Vodka",11672,23.08,2476],["Granite Lightning Whiskey",9265,25.94,0]],"8920":[["Sho Chiku Bai Takara Sake",39507,27.03,64],["Takara Sake Sho Chiku Bai G",16310,35.45,321],["Sho Chiku Bai Takara Sake",8266,32.89,0]],"7255":[["I Lauri Bajo Montepul d'Abru",36757,35.3,422],["Ilauri Le Pinciaie 10 Red",19842,36.07,418],["Tenuta Santo Pietro Viper Su",17171,29.72,0],["Tenuta Santo Pietro Percept",14859,33.11,397],["Porta 6 Red",11928,35.66,1521]],"90058":[["Zorvino Bacca Z Blackberry",35786,32.88,0],["Zorvino Fragole Z Strawberry",25476,32.88,0],["Zorvino Vyds Pearz",20629,32.43,243],["Zorvino Vyds Mango Magnifico",16225,31.55,1513],["Zorvino Vyds Peachez",15494,33.73,1503]],"6830":[["Stillhouse Apple Crisp Moons",33254,26.92,8044],["Stillhouse Originl Moonshine",21032,25.27,7504],["Sortilege Liqueur",20850,37.97,0],["VeeV Acai Spirit",1096,23.08,0],["Scorpion Anejo Mexcal",360,25.92,0]],"90047":[["True Myth Cab",31106,63.03,2061],["David Girard Vyds Code Rouge",29423,35.03,0],["Shelton Wild Thing Znfdl",28622,32.79,732],["Mooiplaas The Bean Pinotage",27089,40.27,294],["Anne Amie Pnt Nr",23640,29.69,526]],"90027":[["Farnum Hill Semi-Dry Cider",28416,32.86,0],["Farnum Hill X-Dry Cider",25167,35.03,0],["Farnum Hill Farmhouse Cider",10267,33.37,0],["Farnum Hill Kingston Blk RSV",4601,31.5,286],["Farnum Hill Dooryard Cider",1787,32.44,0]],"90011":[["Jelu Malbec San Juan",27325,40.11,0],["Tatoosh Bourbon",5787,29.13,0],["Barbera d'Alba Alessandria",5086,39.34,0],["Casa Julia Svgn Bl Manta",2763,38.43,174],["Dom La Suffrene Bandol Rose",2737,38.31,189]],"2450":[["Krupnik Spiced Honey Liqueur",25576,27.04,250],["Beat 3 Reserve",11237,25.1,861],["Djinn Spirits Gin",10496,34.0,1554],["Beat 3 Single Malt Whiskey",6960,28.51,5120],["Beat 3 White Kosher Whiskey",2426,31.61,380]],"99166":[["Stark Vodka",25372,28.58,7840]],"173357":[["White Mountain Vodka",24540,22.49,4842],["Art in the Age Chicory Root",8996,24.81,3006],["Camp Robber Whiskey",6299,28.56,2250],["Chicory Root Vodka",186,24.81,513]],"17032":[["Jewell Towne Vyds So Hampton",24499,43.97,0],["Jewell Towne Rsl NH",14781,44.32,2019],["Jewell Towne Marechal Foch",13593,35.07,306],["Jewell Towne Cayuga Wh NH",11479,34.64,195],["Jewell Towne Chardonnay",8071,33.75,163]],"6215":[["Moonlight Meadery Apple Pie",24291,32.87,1561],["Moonlight Meadery Desire",17795,31.02,946],["Moonlight Meadery Wild",16056,35.03,1443],["Moonlight Meadery Sensual",14885,32.45,1181],["Moonlight Meadery Sumptuous",12315,31.95,1123]],"3950":[["Pendleton 1910",22342,6.5,151],["Pendleton Limited Edition",2749,25.38,0],["44* North Magic Valley Vodka",1349,23.08,0],["Yazi Ginger Vodka",1290,24.81,0],["44* North Huckleberry Vodka",1057,21.25,89]],"9260":[["Aviation American Gin",22239,25.35,8632],["Ty Ku Sake Junmai Ginjo",16712,40.51,224],["Ty Ku Coconut Nigori",4404,40.91,64],["Ty Ku Cucumber Sake",360,34.2,0],["Ty Ku Liqueur",297,23.07,228]],"90010":[["Monte Velho Tinto Alentejo R",21474,35.03,114],["Lemelson Theas Slctn Pnt Nr",17414,28.88,0],["Tolaini Al Passo Toscana",15994,31.05,379],["Martinshof Gruner Veltliner",12199,33.31,56],["Dumangin Champagne Cuvee 17",11810,32.05,0]],"1703":[["Ch Lynch Bages 12 Pauillac",19078,35.06,0],["Ch Mouton Rothschild 12 Paui",16920,33.78,0],["Ch Pichon Longville 12 Pauil",14499,34.64,0],["Ch Leoville Barton 12 St Jul",10899,35.06,0],["Ch Giscours Margaux 12",10228,34.22,0]],"8735":[["B & G Vouvray",18136,33.51,0],["Marie Brizard Chocolat Royal",11476,23.0,0],["Marie Brizard Orange Curacao",10207,18.11,0],["Lobster & Shrimp Muscadet",8857,59.77,42],["Marie Brizard Cassis d Dijon",7374,35.7,2943]],"90046":[["Candia Vyds Ice Storm",16066,31.51,38],["Candia Vyds Black Ice",15478,32.87,808],["Candia Vyds Diamond",7345,31.49,0],["Candia Vyds Classic Cab Svgn",7093,31.02,0],["Candia Vyds Noiret Vault RSV",6641,32.89,191]],"90053":[["Grape Time Winery Rsl Granny",15432,33.33,0],["Grape Time Wh Cranbery Pnt G",7625,32.87,270],["Grape Time Super Tuscan",7325,31.5,490],["Grape Time Winery Amarone",5126,35.51,244]],"105":[["Tequila Ocho Plata Fresno",15347,28.57,464],["Right Gin",360,22.47,0]],"28776":[["Tall Ship Appledore Rum",14611,20.65,0],["Tall Ship Cedar Island Spice",12847,27.01,0],["Tall Ship White Island Rum",12334,21.86,759],["260 Vodka",9741,20.01,9493]],"172662":[["Ashuelot Vodka",12877,24.25,2201],["Ashuelot Gin",9885,25.38,3270],["Monadnock Moonshine",6436,25.94,966],["Kingfish Silver Rum",3353,25.36,1843],["Clark & Chesterfield Whiskey",2499,26.46,191]],"12331":[["Loukatos Mavrodaphne Patras",12231,31.94,164],["Lyrarakis Okto Syrah Blend",9190,37.95,1019],["Loukatos Retsina",6316,40.74,0],["Nasiakos Nemea Rd",1784,34.21,318],["Lyrarakis Okto White",959,34.21,0]],"9751":[["Bowen's American Whiskey",11386,12.2,0]],"2396":[["Devils Spring Vodka",9493,21.7,0],["Llord's Orange Curacao",1881,27.55,43],["Llord's Peach",228,27.55,0],["Llord's Blue Curacao",96,24.87,45]],"8663":[["Donegal Irish Whiskey",7771,12.57,0],["Georgi Watermelon Vodka",100,21.22,0]],"90051":[["Fulchino Vyds Barbera Red",7636,31.52,808],["Fulchino Vyds 603 Red",6805,32.89,543]],"90037":[["Miodula Honey Vodka",7325,25.91,0],["Sloane's Gin",7072,28.83,0],["Chilensis Pnt Nr",2478,31.93,95],["Proemio Chard",326,30.56,0],["Toschi Chard",156,38.03,171]],"90059":[["Morecello Blackberry Cello",6257,21.26,9538]],"90017":[["Bouza Tannat Las Violetas",5665,44.48,690],["Dos Minas Malbec",2740,53.54,226],["Pacifico Sur Pnt Nr Rsv",2388,47.4,452],["Pacifico Sur Svgn Bl",1550,43.57,178],["Ricardo Santos Malbec Mendza",1218,38.87,0]],"1650":[["Villa Zarri Nocino Liqueur",4826,27.06,1860],["Gifft Red Blend",3138,53.25,0],["Vinum Cellars Scrapper Cab F",2581,34.64,863],["Folk Machine Pnt Nr",1956,36.35,234],["Gamba Znfdl RRV Old Vine",1693,39.85,1366]],"7749":[["Ch Lafon-Rochet St Estphe 10",4730,35.49,0],["Ch Lafaurie-Peyragey Saut 10",4454,33.34,0],["Ch Leoville-Barton Gr Cru 09",3960,34.21,0],["Ch Olivier 10 Blanc Pessac-L",3722,33.34,0],["Ch Rieussec Gr Cru 10 Sauter",3500,31.03,0]],"90057":[["NH Winter Warmer Red",4460,34.65,480],["NH Barnett Hill Dry White",3758,33.77,625],["NH 1761 Walpole Rose",3266,31.49,546]],"90052":[["Haunting Whisper DeChaunac",3969,31.03,25],["Haunting Whisper Vyds Vignol",3357,34.61,431]],"1265":[["Bakon Vodka",2049,43.78,0]],"3551":[["Gilmanton Raspberry Merlot",1999,35.08,1318],["Gilmanton Blueberry Surprise",1839,34.21,1567]],"200":[["Zin-phomaniac Znfdl",1511,45.91,117],["Slices Sangria Red",209,31.48,128]],"201359":[["Flavor Essence Variety 5 Pak",1474,31.97,0]],"2876":[["Vino Dious Cab Svgn 11",1245,31.95,276],["Vino Dious Gruner Veltlnr 13",1019,32.86,338],["Apimed Old Slavic Mead Dark",953,34.94,0],["Vino Dious Welch Rsl 13",899,33.36,160],["Vino Dious Cab Svgn Rose 13",896,32.41,316]],"5083":[["Loyal Dog Winery Naked Apple",1111,35.61,1605]],"1003":[["Crane Lake Chard Cal",944,31.48,129],["Crane Lake Pnt Grigio Cal",539,33.82,0],["Crane Lake Cab Svgn Cal",423,31.48,92],["Crane Lake Cab Svgn Cal",311,34.34,29],["Crane Lake Chard Cal",172,32.83,110]],"287":[["Appolo Vyds China Girl",901,30.31,524],["Appolo Vyds Seyval",716,30.23,749]],"2":[["Ch Lilian 09 Ladouys St Este",666,35.5,0],["Flavor Essence Variety 5 Pak",600,31.97,5032]],"5612":[["Ch Marquis d'Alesme",444,31.98,0],["The Pass Svgn Bl",432,35.48,0],["Laurent Reverdy Sancerre",324,35.51,0],["TJ Lot #45 Zinfandel Tilting",168,33.31,0],["Napa River Chard Napa Cnty",168,34.19,0]],"3951":[["Lunadoro Toscana Memoria IGT",400,33.77,244],["Cantine Cantena Taurasi",360,31.04,0],["Cantine Cantena Fiano Avelno",323,31.49,91],["Baron de Seillac Brut Rose",312,31.02,0],["Kiona Est Red Mountain Rsv R",126,35.48,894]],"90026":[["Silver Mtn Hard Cider",343,35.05,0]],"90033":[["Alta Classe Mntplcno Abruzzo",328,32.92,0]],"6280":[["Shelburne Vyds Lake View Wh",299,33.33,355],["Shelburne Vyds Marquette Red",239,30.18,642],["Jonathan Edwards Znfdl Lodi",177,32.89,0],["Jonathan Edwards Svgn Bl",150,29.17,440],["Jonathan Edwards Chard",144,30.55,414]],"1439":[["King Robert II Scotch Whisky",247,28.07,0]],"9099":[["Schucks North Cst Chard",15,34.22,227]]},"audit":{"sales.csv":12825363,"purchases.csv":2372474,"vendor_invoice.csv":5543,"purchase_prices.csv":12261,"begin_inventory.csv":206529,"end_inventory.csv":224489}};
+
+const V = D.vendors.map(r => ({ id: r[0], name: r[1], brands: r[2], purch: r[3], sales: r[4], gp: r[5],
+  margin: r[6], st: r[7], unsold: r[8], share: r[9], freight: r[10], lead: r[11], pay: r[12] }));
+const byId = new Map(V.map(v => [v.id, v]));
+const sum = k => V.reduce((a, v) => a + (v[k] || 0), 0);
+const T = { purch: sum('purch'), sales: sum('sales'), gp: sum('gp'), unsold: sum('unsold') };
+T.margin = 100 * T.gp / T.sales;
+
+const MEASURES = {
+  purch:  { label: 'Spend',   title: 'Purchase spend is concentrated in a few vendors' },
+  sales:  { label: 'Sales',   title: 'The same vendors lead on sales' },
+  gp:     { label: 'Profit',  title: 'Gross profit by vendor' },
+  unsold: { label: 'Unsold',  title: 'Where unsold stock is sitting' },
+};
+const state = { measure: 'purch', sel: null, sort: 'purch', dir: -1, q: '' };
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) {
+    if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]);
+  }
+  kids.forEach(k => e.append(k));
+  return e;
+}
+function money(x) {
+  const a = Math.abs(x);
+  if (a >= 1e6) return '$' + (x / 1e6).toFixed(1) + 'M';
+  if (a >= 1e3) return '$' + Math.round(x / 1e3) + 'K';
+  return '$' + Math.round(x);
+}
+const tick = x => money(x).replace('.0M', 'M');
+const pct = (x, d = 1) => x == null || Number.isNaN(x) ? '–' : x.toFixed(d) + '%';
+const num = x => x.toLocaleString('en-US');
+const fit = (s, px) => { const n = Math.max(6, Math.floor(px / 6.6)); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+const title = s => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\b(Llc|Llp|Usa)\b/g, m => m.toUpperCase());
+V.forEach(v => v.label = title(v.name));
+
+// ---------- tooltip ----------
+const tip = $('#tip');
+function showTip(head, rows, x, y) {
+  tip.replaceChildren(h('div', { class: 't', text: head }));
+  rows.forEach(([k, val, color]) => {
+    const left = h('span', {});
+    if (color) left.append(h('i', { style: 'background:' + color }));
+    left.append(k);
+    tip.append(h('div', { class: 'r' }, left, h('b', { text: val })));
+  });
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let left = x + 14, top = y + 14;
+  if (left + r.width > innerWidth - 8) left = x - r.width - 14;
+  if (top + r.height > innerHeight - 8) top = y - r.height - 14;
+  tip.style.left = Math.max(8, left) + 'px';
+  tip.style.top = Math.max(8, top) + 'px';
+}
+const hideTip = () => { tip.hidden = true; };
+const vendorRows = v => [
+  ['Purchases', money(v.purch)], ['Sales', money(v.sales)],
+  ['Gross margin', pct(v.margin)], ['Unsold stock cost', money(v.unsold)],
+];
+
+function select(id) {
+  state.sel = state.sel === id ? null : id;
+  renderAll();
+}
+
+// ---------- header, scope and tiles ----------
+function renderHeader() {
+  const top10 = V.slice().sort((a, b) => b.purch - a.purch).slice(0, 10).reduce((a, v) => a + v.purch, 0);
+  const lede = $('#lede');
+  lede.append('The retailer bought ', h('b', { text: money(T.purch) }), ' of stock from ', h('b', { text: V.length + ' vendors' }),
+    ' and sold ', h('b', { text: money(T.sales) }), ', a ', h('b', { text: pct(T.margin) }),
+    ' gross margin on the units sold. Ten vendors account for ', h('b', { text: pct(100 * top10 / T.purch) }), ' of spend.');
+  $('#meta').textContent = 'Calendar year 2024 · ' + num(D.audit['sales.csv']) + ' sales rows and ' +
+    num(D.audit['purchases.csv']) + ' purchase rows processed · Public practice dataset';
+  $('#source').textContent = 'Built from ' + num(D.audit['sales.csv']) + ' sales rows, ' + num(D.audit['purchases.csv']) +
+    ' purchase rows and ' + num(D.audit['vendor_invoice.csv']) + ' vendor invoices. ' +
+    'The data is a public practice dataset, not a real company\'s records.';
+}
+function renderTiles() {
+  const v = state.sel ? byId.get(state.sel) : null;
+  const scope = $('#scope');
+  scope.replaceChildren();
+  if (v) scope.append('Showing ', h('b', { text: v.label }), ' · ' + v.brands + ' brands · ' + pct(v.share) + ' of total spend');
+  else scope.append('Showing ', h('b', { text: 'all ' + V.length + ' vendors' }));
+  $('#clear').hidden = !v;
+
+  const s = v || T;
+  const margin = v ? v.margin : T.margin;
+  const tiles = [
+    ['Purchases', money(s.purch), v ? pct(v.share) + ' of total spend' : 'across ' + V.length + ' vendors'],
+    ['Sales', money(s.sales), 'calendar year 2024'],
+    ['Gross margin', pct(margin), money(s.gp) + ' gross profit' + (v ? ' · overall ' + pct(T.margin) : '')],
+    ['Unsold stock cost', money(s.unsold), pct(100 * s.unsold / s.purch) + ' of purchases'],
+  ];
+  $('#tiles').replaceChildren(...tiles.map(([l, val, sub]) =>
+    h('div', { class: 'tile' }, h('p', { class: 'l', text: l }), h('p', { class: 'v', text: val }), h('p', { class: 's', text: sub }))));
+}
+
+// ---------- vendor detail ----------
+function renderDetail() {
+  const card = $('#detailCard');
+  const v = state.sel ? byId.get(state.sel) : null;
+  card.hidden = !v;
+  if (!v) return;
+  const facts = h('dl', { class: 'facts' });
+  [['Brands purchased', num(v.brands)], ['Sell-through', pct(100 * v.st)],
+   ['Freight cost', money(v.freight)], ['Order to receipt', v.lead.toFixed(1) + ' days'],
+   ['Invoice to payment', v.pay.toFixed(1) + ' days']]
+    .forEach(([k, val]) => facts.append(h('dt', { text: k }), h('dd', { text: val })));
+
+  const tbl = h('table', {}, h('thead', {}, h('tr', {},
+    ...['Brand', 'Sales', 'Margin', 'Unsold cost'].map(t => h('th', { text: t })))));
+  const body = h('tbody', {});
+  (D.topBrands[v.id] || []).forEach(b => body.append(h('tr', { style: 'cursor:default' },
+    h('td', { text: b[0] }), h('td', { text: money(b[1]) }), h('td', { text: pct(b[2]) }), h('td', { text: money(b[3]) }))));
+  tbl.append(body);
+
+  card.replaceChildren(
+    h('h2', { text: v.label }),
+    h('p', { class: 'note', text: 'Vendor ' + v.id + ' · ranked ' + (V.indexOf(v) + 1) + ' of ' + V.length + ' by purchase spend' }),
+    h('div', { class: 'detail' },
+      h('div', {}, h('p', { class: 'sub', text: 'Terms and stock' }), facts),
+      h('div', {}, h('p', { class: 'sub', text: 'Five best-selling brands' }), h('div', { class: 'tablewrap' }, tbl))));
+}
+
+// ---------- ranked bars ----------
+function barPath(x, y, w, hh, r) {
+  r = Math.min(r, w, hh / 2);
+  return `M${x},${y}h${w - r}a${r},${r} 0 0 1 ${r},${r}v${hh - 2 * r}a${r},${r} 0 0 1 ${-r},${r}h${-(w - r)}z`;
+}
+function renderBars() {
+  const key = state.measure;
+  $('#barsTitle').textContent = MEASURES[key].title;
+  const box = $('#bars');
+  const rows = V.slice().sort((a, b) => b[key] - a[key]).slice(0, 12);
+  const W = box.clientWidth, labelW = Math.min(200, W * 0.4), valW = 58, rowH = 26;
+  const H = rows.length * rowH, plotW = W - labelW - valW, max = rows[0][key];
+  const svg = svgEl('svg', { width: W, height: H, role: 'img', 'aria-label': MEASURES[key].title });
+  rows.forEach((v, i) => {
+    const y = i * rowH, w = Math.max(2, plotW * v[key] / max);
+    const cls = 'row' + (state.sel === v.id ? ' is-sel' : state.sel ? ' is-dim' : '');
+    const g = svgEl('g', { class: cls, tabindex: 0, role: 'button', 'aria-label': v.label + ', ' + money(v[key]) });
+    g.append(
+      svgEl('rect', { class: 'hit', x: 0, y, width: W, height: rowH, rx: 3 }),
+      svgEl('text', { class: 'lab', x: labelW - 10, y: y + rowH / 2, 'text-anchor': 'end', 'dominant-baseline': 'central' }, fit(v.label, labelW - 12)),
+      svgEl('path', { class: 'bar', d: barPath(labelW, y + 7, w, 12, 4) }),
+      svgEl('text', { class: 'val', x: labelW + w + 6, y: y + rowH / 2, 'dominant-baseline': 'central' }, money(v[key])));
+    g.addEventListener('mousemove', e => showTip(v.label, vendorRows(v), e.clientX, e.clientY));
+    g.addEventListener('mouseleave', hideTip);
+    g.addEventListener('click', () => select(v.id));
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(v.id); } });
+    svg.append(g);
+  });
+  svg.append(svgEl('line', { class: 'axisline', x1: labelW, x2: labelW, y1: 0, y2: H }));
+  box.replaceChildren(svg);
+}
+
+// ---------- monthly lines ----------
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function renderTrend() {
+  const box = $('#trend'), data = D.monthly;
+  const W = box.clientWidth, H = 262, m = { l: 40, r: 72, t: 8, b: 24 };
+  const yMax = Math.ceil(Math.max(...data.map(d => Math.max(d[1], d[2]))) / 2e7) * 2e7;
+  const x = i => m.l + i * (W - m.l - m.r) / (data.length - 1);
+  const y = val => m.t + (H - m.t - m.b) * (1 - val / yMax);
+  const svg = svgEl('svg', { width: W, height: H, role: 'img', 'aria-label': 'Monthly sales and purchases in 2024' });
+  for (let t = 0; t <= yMax; t += 2e7) {
+    svg.append(svgEl('line', { class: t ? 'gridline' : 'axisline', x1: m.l, x2: W - m.r, y1: y(t), y2: y(t) }),
+      svgEl('text', { x: m.l - 8, y: y(t), 'text-anchor': 'end', 'dominant-baseline': 'central' }, '$' + t / 1e6 + 'M'));
+  }
+  const every = W < 420 ? 2 : 1;
+  data.forEach((d, i) => { if (i % every === 0) svg.append(svgEl('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, MONTHS[i])); });
+  const path = k => data.map((d, i) => (i ? 'L' : 'M') + x(i) + ',' + y(d[k])).join('');
+  svg.append(svgEl('path', { class: 'line', d: path(2), stroke: 'var(--s2)' }), svgEl('path', { class: 'line', d: path(1), stroke: 'var(--s1)' }));
+  const last = data[data.length - 1];
+  svg.append(svgEl('text', { class: 'end', x: x(11) + 8, y: y(last[1]), 'dominant-baseline': 'central' }, 'Sales'),
+    svgEl('text', { class: 'end', x: x(11) + 8, y: y(last[2]), 'dominant-baseline': 'central' }, 'Purchases'));
+
+  const cross = svgEl('line', { class: 'axisline', y1: m.t, y2: H - m.b, visibility: 'hidden' });
+  const d1 = svgEl('circle', { class: 'marker', r: 5, fill: 'var(--s1)', visibility: 'hidden' });
+  const d2 = svgEl('circle', { class: 'marker', r: 5, fill: 'var(--s2)', visibility: 'hidden' });
+  const over = svgEl('rect', { class: 'hit', x: m.l - 10, y: 0, width: W - m.l - m.r + 20, height: H });
+  over.addEventListener('mousemove', e => {
+    const px = e.clientX - svg.getBoundingClientRect().left;
+    const i = Math.max(0, Math.min(11, Math.round((px - m.l) / ((W - m.l - m.r) / 11))));
+    const d = data[i];
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i));
+    d1.setAttribute('cx', x(i)); d1.setAttribute('cy', y(d[1]));
+    d2.setAttribute('cx', x(i)); d2.setAttribute('cy', y(d[2]));
+    [cross, d1, d2].forEach(n => n.setAttribute('visibility', 'visible'));
+    showTip(MONTHS[i] + ' 2024', [['Sales', money(d[1]), 'var(--s1)'], ['Purchases', money(d[2]), 'var(--s2)']], e.clientX, e.clientY);
+  });
+  over.addEventListener('mouseleave', () => { [cross, d1, d2].forEach(n => n.setAttribute('visibility', 'hidden')); hideTip(); });
+  svg.append(cross, d1, d2, over);
+  box.replaceChildren(svg);
+}
+
+// ---------- margin against size ----------
+function renderScatter() {
+  const box = $('#scatter');
+  const pts = V.filter(v => v.sales > 0 && v.margin != null && !Number.isNaN(v.margin));
+  const W = box.clientWidth, H = 300, m = { l: 40, r: 16, t: 12, b: 34 };
+  const lo = Math.floor(Math.log10(Math.min(...pts.map(v => v.sales)))), hi = Math.ceil(Math.log10(Math.max(...pts.map(v => v.sales))));
+  const yLo = Math.floor(Math.min(...pts.map(v => v.margin)) / 10) * 10, yHi = Math.ceil(Math.max(...pts.map(v => v.margin)) / 10) * 10;
+  const x = s => m.l + (Math.log10(s) - lo) / (hi - lo) * (W - m.l - m.r);
+  const y = g => m.t + (H - m.t - m.b) * (1 - (g - yLo) / (yHi - yLo));
+  const svg = svgEl('svg', { width: W, height: H, role: 'img', 'aria-label': 'Gross margin against sales for each vendor' });
+  for (let t = yLo; t <= yHi; t += 10) {
+    svg.append(svgEl('line', { class: t === yLo ? 'axisline' : 'gridline', x1: m.l, x2: W - m.r, y1: y(t), y2: y(t) }),
+      svgEl('text', { x: m.l - 8, y: y(t), 'text-anchor': 'end', 'dominant-baseline': 'central' }, t + '%'));
+  }
+  for (let p = lo; p <= hi; p++) {
+    svg.append(svgEl('text', { x: x(10 ** p), y: H - 16, 'text-anchor': 'middle' }, tick(10 ** p)));
+  }
+  svg.append(svgEl('text', { x: (m.l + W - m.r) / 2, y: H - 1, 'text-anchor': 'middle' }, 'Sales in 2024'));
+  svg.append(svgEl('line', { class: 'axisline', x1: m.l, x2: W - m.r, y1: y(T.margin), y2: y(T.margin) }));
+
+  const dots = pts.map(v => {
+    const c = svgEl('circle', { class: 'dot' + (state.sel === v.id ? ' is-sel' : state.sel ? ' is-dim' : ''), cx: x(v.sales), cy: y(v.margin), r: state.sel === v.id ? 6 : 4.5 });
+    svg.append(c);
+    return { v, c, px: x(v.sales), py: y(v.margin) };
+  });
+  svg.append(svgEl('text', { class: 'lab halo', x: m.l + 6, y: y(T.margin) - 7 }, 'Overall ' + pct(T.margin)));
+  const selDot = dots.find(d => d.v.id === state.sel);
+  if (selDot) {
+    svg.append(selDot.c);
+    const right = selDot.px < W - 170;
+    svg.append(svgEl('text', { class: 'val halo', x: selDot.px + (right ? 10 : -10), y: selDot.py, 'text-anchor': right ? 'start' : 'end', 'dominant-baseline': 'central' }, fit(selDot.v.label, 160)));
+  }
+  let hot = null;
+  const over = svgEl('rect', { class: 'hit', x: 0, y: 0, width: W, height: H, style: 'cursor:pointer' });
+  const nearest = e => {
+    const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    let best = null, bd = 28 * 28;
+    dots.forEach(d => { const q = (d.px - px) ** 2 + (d.py - py) ** 2; if (q < bd) { bd = q; best = d; } });
+    return best;
+  };
+  over.addEventListener('mousemove', e => {
+    const d = nearest(e);
+    if (hot && hot !== d) hot.c.classList.remove('is-hot');
+    hot = d;
+    if (d) { d.c.classList.add('is-hot'); showTip(d.v.label, vendorRows(d.v), e.clientX, e.clientY); } else hideTip();
+  });
+  over.addEventListener('mouseleave', () => { if (hot) hot.c.classList.remove('is-hot'); hot = null; hideTip(); });
+  over.addEventListener('click', e => { const d = nearest(e); if (d) select(d.v.id); });
+  svg.append(over);
+  box.replaceChildren(svg);
+}
+
+// ---------- table ----------
+const COLS = [
+  ['label', 'Vendor', v => v.label], ['brands', 'Brands', v => num(v.brands)],
+  ['purch', 'Purchases', v => money(v.purch)], ['share', 'Share of spend', v => pct(v.share)],
+  ['sales', 'Sales', v => money(v.sales)], ['margin', 'Gross margin', v => pct(v.margin)],
+  ['st', 'Sell-through', v => pct(100 * v.st)], ['unsold', 'Unsold cost', v => money(v.unsold)],
+  ['pay', 'Days to pay', v => v.pay.toFixed(1)],
+];
+function renderTable() {
+  const head = h('tr', {});
+  COLS.forEach(([key, label]) => {
+    const th = h('th', { scope: 'col' });
+    if (state.sort === key) th.setAttribute('aria-sort', state.dir < 0 ? 'descending' : 'ascending');
+    const b = h('button', { type: 'button', text: label + (state.sort === key ? (state.dir < 0 ? ' ↓' : ' ↑') : '') });
+    b.addEventListener('click', () => {
+      if (state.sort === key) state.dir = -state.dir; else { state.sort = key; state.dir = key === 'label' ? 1 : -1; }
+      renderTable();
+    });
+    th.append(b); head.append(th);
+  });
+  $('#table thead').replaceChildren(head);
+
+  const q = state.q.trim().toLowerCase(), k = state.sort;
+  const rows = V.filter(v => !q || v.name.toLowerCase().includes(q)).sort((a, b) => {
+    const A = a[k], B = b[k];
+    if (typeof A === 'string') return state.dir * A.localeCompare(B);
+    return state.dir * ((A == null || Number.isNaN(A) ? -Infinity : A) - (B == null || Number.isNaN(B) ? -Infinity : B));
+  });
+  $('#table tbody').replaceChildren(...rows.map(v => {
+    const tr = h('tr', { tabindex: 0, class: state.sel === v.id ? 'is-sel' : '' }, ...COLS.map(c => h('td', { text: c[2](v) })));
+    tr.addEventListener('click', () => select(v.id));
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter') select(v.id); });
+    return tr;
+  }));
+  $('#count').textContent = rows.length === V.length ? V.length + ' vendors' : rows.length + ' of ' + V.length + ' vendors';
+}
+
+// ---------- wiring ----------
+function renderMeasure() {
+  $('#measure').replaceChildren(...Object.entries(MEASURES).map(([key, mm]) => {
+    const b = h('button', { type: 'button', 'aria-pressed': String(state.measure === key), text: mm.label });
+    b.addEventListener('click', () => { state.measure = key; renderMeasure(); renderBars(); });
+    return b;
+  }));
+}
+function renderAll() { hideTip(); renderTiles(); renderDetail(); renderBars(); renderTrend(); renderScatter(); renderTable(); }
+
+$('#clear').addEventListener('click', () => { state.sel = null; renderAll(); });
+$('#search').addEventListener('input', e => { state.q = e.target.value; renderTable(); });
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { renderBars(); renderTrend(); renderScatter(); }, 120); });
+
+renderHeader(); renderMeasure(); renderAll();
+</script>
+</body>
+</html>
